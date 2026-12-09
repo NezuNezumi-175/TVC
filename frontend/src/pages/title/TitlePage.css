@@ -1,0 +1,84 @@
+.title-page {
+  background:
+    radial-gradient(ellipse at 50% 45%, #29263b 0%, transparent 58%),
+    var(--color-bg);
+}
+
+.title-hero {
+  width: 100%;
+  margin: auto;
+  padding: 100px 0;
+  text-align: center;
+}
+
+.title-eyebrow {
+  margin-bottom: 24px;
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 4px;
+}
+
+.title-hero h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: clamp(32px, 7vw, 76px);
+  font-weight: 900;
+  letter-spacing: 2px;
+  line-height: 1.2;
+}
+
+.title-hero h1 span {
+  color: var(--color-gold);
+  font-size: 0.62em;
+}
+
+.title-description {
+  margin-top: 24px;
+  color: var(--color-subtext);
+  font-size: 16px;
+}
+
+.start-button {
+  min-width: 240px;
+  margin-top: 48px;
+  padding: 18px 32px;
+  border: 1px solid var(--color-gold);
+  border-radius: 4px;
+  background: var(--color-gold);
+  color: #17151b;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+
+.start-button:hover {
+  background: var(--color-gold-light);
+  transform: translateY(-3px);
+}
+
+.start-button:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 4px;
+}
+
+@media (max-width: 650px) {
+  .title-hero {
+    padding: 75px 0;
+  }
+
+  .title-eyebrow {
+    font-size: 10px;
+    letter-spacing: 3px;
+  }
+
+  .title-description {
+    font-size: 14px;
+  }
+}

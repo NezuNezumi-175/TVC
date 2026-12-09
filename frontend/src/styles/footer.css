@@ -1,0 +1,12 @@
+.footer {
+  margin-top: auto;
+  padding: 25px 0;
+  border-top: 1px solid #ffffff20;
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  color: #777481;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px;
+  letter-spacing: 1px;
+}

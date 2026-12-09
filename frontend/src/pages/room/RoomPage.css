@@ -1,0 +1,202 @@
+/* 部屋画面 */
+
+.room-screen {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 65px 0 80px;
+  text-align: center;
+}
+
+.room-heading h1 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 52px;
+  letter-spacing: 5px;
+  margin: 0;
+}
+
+.room-heading p:last-child {
+  color: #aaa7b7;
+  font-size: 14px;
+  margin-top: 18px;
+}
+
+.room-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 55px;
+  text-align: left;
+}
+
+.room-card {
+  padding: 35px;
+  background: #ffffff08;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+}
+
+.room-card-number {
+  color: #e7a84b;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.room-card h2 {
+  font-size: 25px;
+  margin: 22px 0 10px;
+}
+
+.room-card p {
+  color: #aaa7b7;
+  font-size: 13px;
+  min-height: 22px;
+}
+
+.room-placeholder {
+  margin-top: 30px;
+  padding: 16px;
+  background: #101116;
+  border: 1px solid #ffffff18;
+  border-radius: 4px;
+  color: #c5c2ce;
+  font-size: 13px;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: #e7a84b;
+}
+
+.room-card label {
+  display: block;
+  margin-top: 30px;
+  margin-bottom: 10px;
+  color: #e7a84b;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.room-card input {
+  width: 100%;
+  padding: 15px;
+  background: #101116;
+  border: 1px solid #ffffff30;
+  border-radius: 4px;
+  color: white;
+  outline: none;
+}
+
+.room-card input:focus {
+  border-color: #e7a84b;
+}
+
+.room-card input::placeholder {
+  color: #777481;
+}
+
+.room-button {
+  width: 100%;
+  margin-top: 25px;
+  padding: 16px;
+  background: #e7a84b;
+  color: #17151b;
+  border: none;
+  border-radius: 4px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.room-button:hover {
+  background: #ffd18a;
+  transform: translateY(-2px);
+}
+
+.room-message {
+  margin-top: 30px;
+  color: #e7a84b;
+  font-size: 13px;
+}
+
+.back-button {
+  margin-top: 35px;
+  padding: 12px 20px;
+  background: transparent;
+  border: 1px solid #ffffff30;
+  border-radius: 4px;
+  color: #aaa7b7;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.back-button:hover {
+  color: white;
+  border-color: #e7a84b;
+}
+
+
+/* ゲーム開始ボタン */
+
+.start-game-button {
+  width: 100%;
+  margin-top: 15px;
+  padding: 18px;
+  background: linear-gradient(135deg, #e7a84b, #ffd18a);
+  color: #17151b;
+  border: none;
+  border-radius: 4px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.start-game-button:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 0 5px 20px #e7a84b40;
+}
+
+.start-game-button:disabled {
+  background: #44414a;
+  color: #888590;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+@media (max-width: 650px) {
+
+  .room-screen {
+    padding-top: 45px;
+  }
+
+  .room-heading h1 {
+    font-size: 40px;
+  }
+
+  .room-options {
+    grid-template-columns: 1fr;
+    margin-top: 35px;
+  }
+
+  .room-card {
+    padding: 25px;
+  }
+
+  footer {
+    flex-direction: column;
+    text-align: center;
+  }
+}
