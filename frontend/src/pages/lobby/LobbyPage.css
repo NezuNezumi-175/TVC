@@ -138,6 +138,13 @@
   color: var(--color-text);
 }
 
+.api-error {
+  color: #ff7777;
+  text-align: center;
+  margin: 20px 0;
+  font-size: 14px;
+}
+
 @media (max-width: 650px) {
   .lobby-screen {
     padding: 45px 0 55px;
