@@ -1,20 +1,32 @@
 
 use axum::{
-    extract::{Path, State},
+    extract::{
+        ws::{Message, WebSocket, WebSocketUpgrade},
+        Path,
+        Query,
+        State,
+    },
     http::StatusCode,
+    response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
+    Json,
+    Router,
 };
 
+use futures_util::{SinkExt, StreamExt};
+
 use serde::{Deserialize, Serialize};
+
 use std::{
     collections::HashMap,
     net::SocketAddr,
     sync::Arc,
 };
 
-use tokio::sync::Mutex;
+use tokio::sync::{broadcast, Mutex};
+
 use tower_http::cors::CorsLayer;
+
 use uuid::Uuid;
 
 // ==========================================
@@ -37,13 +49,15 @@ struct Room {
     guest_ready: bool,
 
     started: bool,
+
+    updates: broadcast::Sender<RoomView>,
 }
 
 // ==========================================
-// APIレスポンス
+// 部屋情報
 // ==========================================
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct RoomView {
     room_id: String,
 
@@ -64,7 +78,15 @@ impl Room {
             started: self.started,
         }
     }
+
+    fn notify(&self) {
+        let _ = self.updates.send(self.to_view());
+    }
 }
+
+// ==========================================
+// APIレスポンス
+// ==========================================
 
 #[derive(Serialize)]
 struct CreateRoomResponse {
@@ -98,6 +120,11 @@ struct StartRequest {
     player_token: String,
 }
 
+#[derive(Deserialize)]
+struct WsQuery {
+    token: String,
+}
+
 // ==========================================
 // エラー処理
 // ==========================================
@@ -124,7 +151,6 @@ async fn create_room(
 ) -> Json<CreateRoomResponse> {
     let mut rooms = state.lock().await;
 
-    // 重複しない6桁の部屋IDを生成
     let room_id = loop {
         let id = Uuid::new_v4()
             .simple()
@@ -138,13 +164,20 @@ async fn create_room(
 
     let player_token = Uuid::new_v4().to_string();
 
+    let (updates, _) = broadcast::channel(32);
+
     let room = Room {
         room_id: room_id.clone(),
+
         host_token: player_token.clone(),
         guest_token: None,
+
         host_ready: false,
         guest_ready: false,
+
         started: false,
+
+        updates,
     };
 
     let view = room.to_view();
@@ -214,6 +247,8 @@ async fn join_room(
 
     let view = room.to_view();
 
+    room.notify();
+
     Ok(Json(JoinRoomResponse {
         room_id,
         player_token,
@@ -259,7 +294,11 @@ async fn set_ready(
         ));
     }
 
-    Ok(Json(room.to_view()))
+    let view = room.to_view();
+
+    room.notify();
+
+    Ok(Json(view))
 }
 
 // ==========================================
@@ -279,7 +318,6 @@ async fn start_game(
             api_error(StatusCode::NOT_FOUND, "Room not found")
         })?;
 
-    // ホスト以外は開始できない
     if room.host_token != request.player_token {
         return Err(api_error(
             StatusCode::FORBIDDEN,
@@ -287,7 +325,6 @@ async fn start_game(
         ));
     }
 
-    // 2人揃っているか確認
     if room.guest_token.is_none() {
         return Err(api_error(
             StatusCode::CONFLICT,
@@ -295,7 +332,6 @@ async fn start_game(
         ));
     }
 
-    // 両者の準備状態を確認
     if !room.host_ready || !room.guest_ready {
         return Err(api_error(
             StatusCode::CONFLICT,
@@ -312,7 +348,127 @@ async fn start_game(
 
     room.started = true;
 
-    Ok(Json(room.to_view()))
+    let view = room.to_view();
+
+    room.notify();
+
+    Ok(Json(view))
+}
+
+// ==========================================
+// WebSocket接続
+// GET /api/rooms/{room_id}/ws?token=...
+// ==========================================
+
+async fn room_websocket(
+    ws: WebSocketUpgrade,
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    Query(query): Query<WsQuery>,
+) -> Result<Response, (StatusCode, Json<ErrorResponse>)> {
+
+    let (initial_view, receiver) = {
+        let rooms = state.lock().await;
+
+        let room = rooms.get(&room_id)
+            .ok_or_else(|| {
+                api_error(StatusCode::NOT_FOUND, "Room not found")
+            })?;
+
+        let valid_player =
+            room.host_token == query.token ||
+            room.guest_token.as_deref() == Some(query.token.as_str());
+
+        if !valid_player {
+            return Err(api_error(
+                StatusCode::UNAUTHORIZED,
+                "Invalid player token",
+            ));
+        }
+
+        (
+            room.to_view(),
+            room.updates.subscribe(),
+        )
+    };
+
+    Ok(
+        ws.on_upgrade(move |socket| {
+            handle_socket(socket, receiver, initial_view)
+        })
+        .into_response()
+    )
+}
+
+// ==========================================
+// WebSocket通信処理
+// ==========================================
+
+async fn handle_socket(
+    socket: WebSocket,
+    mut receiver: broadcast::Receiver<RoomView>,
+    initial_view: RoomView,
+) {
+    let (mut sender, mut incoming) = socket.split();
+
+    // 接続直後に現在の部屋情報を送信
+    let initial_message = match serde_json::to_string(&initial_view) {
+        Ok(message) => message,
+        Err(_) => return,
+    };
+
+    if sender.send(Message::Text(initial_message.into()))
+        .await
+        .is_err()
+    {
+        return;
+    }
+
+    loop {
+        tokio::select! {
+            // サーバーからの更新通知
+            result = receiver.recv() => {
+                match result {
+                    Ok(room) => {
+                        let message = match serde_json::to_string(&room) {
+                            Ok(message) => message,
+                            Err(_) => break,
+                        };
+
+                        if sender.send(
+                            Message::Text(message.into())
+                        ).await.is_err() {
+                            break;
+                        }
+                    }
+
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        // 受信が遅れた場合は次の更新を待つ
+                        continue;
+                    }
+
+                    Err(broadcast::error::RecvError::Closed) => {
+                        break;
+                    }
+                }
+            }
+
+            // クライアントからのメッセージ・切断を監視
+            message = incoming.next() => {
+                match message {
+                    Some(Ok(Message::Close(_))) | None => {
+                        break;
+                    }
+
+                    Some(Err(_)) => {
+                        break;
+                    }
+
+                    _ => {}
+                }
+            }
+        }
+    }
 }
 
 // ==========================================
@@ -334,6 +490,7 @@ async fn main() {
         .route("/api/rooms/{room_id}/join", post(join_room))
         .route("/api/rooms/{room_id}/ready", post(set_ready))
         .route("/api/rooms/{room_id}/start", post(start_game))
+        .route("/api/rooms/{room_id}/ws", get(room_websocket))
         .with_state(state)
         .layer(CorsLayer::permissive());
 
@@ -345,6 +502,7 @@ async fn main() {
 
     println!("================================");
     println!("Cracker vs Company Server");
+    println!("WebSocket Enabled");
     println!("http://127.0.0.1:3000");
     println!("================================");
 

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-  getRoom,
+  connectRoomSocket,
   setReady,
   startGame,
   type RoomView,
@@ -41,43 +41,42 @@ export default function RoomPage() {
     setRole(savedRole)
   }, [roomId])
 
-  // 部屋情報を定期取得
+  
+  // ==========================================
+  // WebSocketによるリアルタイム同期
+  // ==========================================
+
   useEffect(() => {
     if (!roomId || !playerToken) return
 
     let active = true
 
-    const fetchRoom = async () => {
-      try {
-        const data = await getRoom(roomId)
+    const socket = connectRoomSocket(
+      roomId,
+      playerToken,
 
-        if (active) {
-          setRoom(data)
-          setError('')
-        }
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : '部屋情報の取得に失敗しました'
-          )
-        }
+      // 部屋情報を受信したとき
+      (data) => {
+        if (!active) return
+
+        setRoom(data)
+        setError('')
+      },
+
+      // 通信エラー
+      (message) => {
+        if (!active) return
+
+        setError(message)
       }
-    }
-
-    fetchRoom()
-
-    const interval = window.setInterval(
-      fetchRoom,
-      2000
     )
 
     return () => {
       active = false
-      window.clearInterval(interval)
+      socket.close()
     }
   }, [roomId, playerToken])
+  
 
   // 自分の準備状態
   const myReady = role === 'host'
