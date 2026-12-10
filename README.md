@@ -26,7 +26,7 @@ TVC/
 
 - Node.js（npm）
 - Rust（`rustc`、`cargo`）
-- PostgreSQL
+- PostgreSQL(ver19)
 
 Windowsでは、Rustは `rustup`、PostgreSQLは `psql` を実行できる状態にしてください。
 
