@@ -1,0 +1,496 @@
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
+
+use serde::{Deserialize, Serialize};
+
+use tokio::sync::broadcast;
+
+use uuid::Uuid;
+
+use crate::{
+    error::{ApiError, api_error},
+    models::room::{Room, RoomView},
+    state::AppState,
+};
+
+// ==========================================
+// APIレスポンス
+// ==========================================
+
+#[derive(Serialize)]
+pub struct CreateRoomResponse {
+    room_id: String,
+    player_token: String,
+    role: String,
+    room: RoomView,
+}
+
+#[derive(Serialize)]
+pub struct JoinRoomResponse {
+    room_id: String,
+    player_token: String,
+    role: String,
+    room: RoomView,
+}
+
+#[derive(Deserialize)]
+pub struct ReadyRequest {
+    player_token: String,
+    ready: bool,
+}
+
+#[derive(Deserialize)]
+pub struct StartRequest {
+    player_token: String,
+}
+
+// ==========================================
+// 部屋作成 API
+// POST /api/rooms
+// ==========================================
+
+pub async fn create_room(
+    State(state): State<AppState>,
+) -> Result<Json<CreateRoomResponse>, ApiError> {
+    // 部屋IDを生成
+    let room_id = loop {
+        let id = Uuid::new_v4().simple().to_string()[..6].to_uppercase();
+
+        let rooms = state.rooms.lock().await;
+
+        if !rooms.contains_key(&id) {
+            break id;
+        }
+    };
+
+    // ホスト用トークンを生成
+    let player_token = Uuid::new_v4().to_string();
+
+    // ======================================
+    // PostgreSQLに部屋情報を保存
+    // ======================================
+
+    sqlx::query(
+        r#"
+        INSERT INTO rooms (
+            room_id,
+            host_token,
+            guest_token,
+            host_ready,
+            guest_ready,
+            started
+        )
+        VALUES ($1, $2, NULL, FALSE, FALSE, FALSE)
+        "#,
+    )
+    .bind(&room_id)
+    .bind(&player_token)
+    .execute(&state.db)
+    .await
+    .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to create room"))?;
+
+    // ======================================
+    // メモリ上にも部屋情報を作成
+    // ======================================
+
+    let (updates, _) = broadcast::channel(32);
+
+    let room = Room {
+        room_id: room_id.clone(),
+
+        host_token: player_token.clone(),
+        guest_token: None,
+
+        host_ready: false,
+        guest_ready: false,
+
+        started: false,
+
+        updates,
+    };
+
+    let view = room.to_view();
+
+    {
+        let mut rooms = state.rooms.lock().await;
+        rooms.insert(room_id.clone(), room);
+    }
+
+    // ======================================
+    // レスポンス
+    // ======================================
+
+    Ok(Json(CreateRoomResponse {
+        room_id,
+        player_token,
+        role: "host".to_string(),
+        room: view,
+    }))
+}
+
+// ==========================================
+// 部屋情報取得 API
+// GET /api/rooms/{room_id}
+// ==========================================
+
+pub async fn get_room(
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+) -> Result<Json<RoomView>, ApiError> {
+    // PostgreSQLから部屋情報を取得
+    let room = sqlx::query_as::<_, (String, bool, bool, bool, bool)>(
+        r#"
+        SELECT
+            room_id,
+            host_ready,
+            guest_ready,
+            (guest_token IS NOT NULL) AS guest_joined,
+            started
+        FROM rooms
+        WHERE room_id = $1
+        "#,
+    )
+    .bind(&room_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
+
+    // 部屋が存在しない場合
+    let (room_id, host_ready, guest_ready, guest_joined, started) =
+        room.ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+
+    // RoomViewに変換
+    let view = RoomView {
+        room_id,
+        host_ready,
+        guest_ready,
+        guest_joined,
+        started,
+    };
+
+    Ok(Json(view))
+}
+
+pub async fn join_room(
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+) -> Result<Json<JoinRoomResponse>, ApiError> {
+    // メモリ上の部屋情報を確認
+    let mut rooms = state.rooms.lock().await;
+
+    if !rooms.contains_key(&room_id) {
+        return Err(api_error(StatusCode::NOT_FOUND, "Room not found"));
+    }
+
+    // ゲスト用トークンを生成
+    let player_token = Uuid::new_v4().to_string();
+
+    // ======================================
+    // PostgreSQLのゲスト参加情報を更新
+    // ======================================
+
+    let updated_token = sqlx::query_scalar::<_, String>(
+        r#"
+        UPDATE rooms
+        SET guest_token = $2
+        WHERE room_id = $1
+          AND started = FALSE
+          AND guest_token IS NULL
+        RETURNING guest_token
+        "#,
+    )
+    .bind(&room_id)
+    .bind(&player_token)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to join room"))?;
+
+    // ======================================
+    // DB更新に失敗した場合の確認
+    // ======================================
+
+    if updated_token.is_none() {
+        let room_status = sqlx::query_as::<_, (bool, Option<String>)>(
+            r#"
+            SELECT started, guest_token
+            FROM rooms
+            WHERE room_id = $1
+            "#,
+        )
+        .bind(&room_id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
+
+        let (started, guest_token) =
+            room_status.ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+
+        if started {
+            return Err(api_error(StatusCode::CONFLICT, "Game has already started"));
+        }
+
+        if guest_token.is_some() {
+            return Err(api_error(StatusCode::CONFLICT, "Room is full"));
+        }
+
+        return Err(api_error(StatusCode::CONFLICT, "Failed to join room"));
+    }
+
+    // ======================================
+    // メモリ上の部屋情報を更新
+    // ======================================
+
+    let room = rooms
+        .get_mut(&room_id)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+
+    room.guest_token = Some(player_token.clone());
+
+    let view = room.to_view();
+
+    // WebSocketで変更を通知
+    room.notify();
+
+    // ======================================
+    // レスポンス
+    // ======================================
+
+    Ok(Json(JoinRoomResponse {
+        room_id,
+        player_token,
+        role: "guest".to_string(),
+        room: view,
+    }))
+}
+
+pub async fn set_ready(
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    Json(request): Json<ReadyRequest>,
+) -> Result<Json<RoomView>, ApiError> {
+    // メモリ上の部屋情報を確認
+    let mut rooms = state.rooms.lock().await;
+
+    if !rooms.contains_key(&room_id) {
+        return Err(api_error(StatusCode::NOT_FOUND, "Room not found"));
+    }
+
+    // ======================================
+    // PostgreSQLの準備状態を更新
+    // ======================================
+
+    let updated = sqlx::query_as::<_, (bool, bool, bool)>(
+        r#"
+        UPDATE rooms
+        SET
+            host_ready = CASE
+                WHEN host_token = $2 THEN $3
+                ELSE host_ready
+            END,
+            guest_ready = CASE
+                WHEN guest_token = $2 THEN $3
+                ELSE guest_ready
+            END
+        WHERE room_id = $1
+          AND started = FALSE
+          AND (host_token = $2 OR guest_token = $2)
+        RETURNING host_ready, guest_ready, started
+        "#,
+    )
+    .bind(&room_id)
+    .bind(&request.player_token)
+    .bind(request.ready)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to update ready status",
+        )
+    })?;
+
+    // ======================================
+    // 更新できなかった場合の確認
+    // ======================================
+
+    let (host_ready, guest_ready, _started) = match updated {
+        Some(status) => status,
+
+        None => {
+            let room_status = sqlx::query_as::<_, (bool, String, Option<String>)>(
+                r#"
+                    SELECT started, host_token, guest_token
+                    FROM rooms
+                    WHERE room_id = $1
+                    "#,
+            )
+            .bind(&room_id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
+
+            let (started, host_token, guest_token) =
+                room_status.ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+
+            if started {
+                return Err(api_error(StatusCode::CONFLICT, "Game has already started"));
+            }
+
+            if host_token != request.player_token
+                && guest_token.as_deref() != Some(request.player_token.as_str())
+            {
+                return Err(api_error(StatusCode::UNAUTHORIZED, "Invalid player token"));
+            }
+
+            return Err(api_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to update ready status",
+            ));
+        }
+    };
+
+    // ======================================
+    // メモリ上の部屋情報を更新
+    // ======================================
+
+    let room = rooms
+        .get_mut(&room_id)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+
+    room.host_ready = host_ready;
+    room.guest_ready = guest_ready;
+
+    let view = room.to_view();
+
+    // WebSocketで変更を通知
+    room.notify();
+
+    // ======================================
+    // レスポンス
+    // ======================================
+
+    Ok(Json(view))
+}
+
+pub async fn start_game(
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    Json(request): Json<StartRequest>,
+) -> Result<Json<RoomView>, ApiError> {
+    // メモリ上の部屋情報を確認
+    let mut rooms = state.rooms.lock().await;
+
+    if !rooms.contains_key(&room_id) {
+        return Err(api_error(StatusCode::NOT_FOUND, "Room not found"));
+    }
+
+    // ======================================
+    // PostgreSQLでゲーム開始条件を確認・更新
+    // ======================================
+
+    let updated = sqlx::query_as::<_, (bool, bool, bool)>(
+        r#"
+        UPDATE rooms
+        SET started = TRUE
+        WHERE room_id = $1
+          AND host_token = $2
+          AND guest_token IS NOT NULL
+          AND host_ready = TRUE
+          AND guest_ready = TRUE
+          AND started = FALSE
+        RETURNING host_ready, guest_ready, started
+        "#,
+    )
+    .bind(&room_id)
+    .bind(&request.player_token)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to start game"))?;
+
+    // ======================================
+    // 更新できなかった場合の確認
+    // ======================================
+
+    let (host_ready, guest_ready, started) = match updated {
+        Some(status) => status,
+
+        None => {
+            let room_status = sqlx::query_as::<_, (bool, String, Option<String>, bool, bool)>(
+                r#"
+                    SELECT
+                        started,
+                        host_token,
+                        guest_token,
+                        host_ready,
+                        guest_ready
+                    FROM rooms
+                    WHERE room_id = $1
+                    "#,
+            )
+            .bind(&room_id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
+
+            let (started, host_token, guest_token, host_ready, guest_ready) =
+                room_status.ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+
+            // ホスト本人か確認
+            if host_token != request.player_token {
+                return Err(api_error(
+                    StatusCode::FORBIDDEN,
+                    "Only the host can start the game",
+                ));
+            }
+
+            // ゲストの参加確認
+            if guest_token.is_none() {
+                return Err(api_error(StatusCode::CONFLICT, "Waiting for opponent"));
+            }
+
+            // 両プレイヤーの準備状態を確認
+            if !host_ready || !guest_ready {
+                return Err(api_error(
+                    StatusCode::CONFLICT,
+                    "Both players must be ready",
+                ));
+            }
+
+            // ゲーム開始済みか確認
+            if started {
+                return Err(api_error(StatusCode::CONFLICT, "Game has already started"));
+            }
+
+            return Err(api_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to start game",
+            ));
+        }
+    };
+
+    // ======================================
+    // メモリ上の部屋情報を更新
+    // ======================================
+
+    let room = rooms
+        .get_mut(&room_id)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+
+    room.host_ready = host_ready;
+    room.guest_ready = guest_ready;
+    room.started = started;
+
+    let view = room.to_view();
+
+    // WebSocketで変更を通知
+    room.notify();
+
+    // ======================================
+    // レスポンス
+    // ======================================
+
+    Ok(Json(view))
+}
