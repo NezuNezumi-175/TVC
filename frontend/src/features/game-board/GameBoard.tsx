@@ -90,7 +90,7 @@ export default function GameBoard({
     ? board.attacker_submitted : board.defender_submitted
   const isMyTurn = board.phase === 'planning'
     && !selectionSubmitted
-    && board.winner === null
+    && liveBoard.winner === null
   const selectedCard = activeGame.hand.find((card) => card.id === selectedCardId)
   const cellPositions = useMemo(
     () => new Map(board.cells.map((cell) => [cell.id, cellPosition(cell)])),
@@ -495,7 +495,7 @@ export default function GameBoard({
             </ol>
             <button
               className="end-turn-button"
-              disabled={!isMyTurn || loading || board.winner !== null}
+              disabled={!isMyTurn || loading || liveBoard.winner !== null}
               onClick={() => void handleSubmit()}
             >
               {loading ? '確定中...' : selectionSubmitted ? '選択確定済み' : queued.length === 0 ? 'カードを使わず確定' : `${queued.length}枚を選択して確定`}
