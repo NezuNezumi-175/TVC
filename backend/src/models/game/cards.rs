@@ -1,24 +1,30 @@
+//! Card domain facade. Definitions, attributes, effects, and deck lists have
+//! separate modules so routine card edits stay out of turn-resolution rules.
+mod attributes;
+mod catalog;
+mod decks;
+mod effects;
+
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::rules::PlayerRole;
+pub use attributes::CardAttributes;
+pub use catalog::{CardDefinition, CardKind, CardName};
+pub use effects::CardEffect;
+pub(super) use effects::handler;
 
 pub(super) const STARTING_HAND_SIZE: usize = 6;
 pub(super) const MAX_CARDS_PER_TURN: usize = 3;
-const CARDS_PER_DECK: usize = 50;
-
-#[derive(Clone, Copy, Deserialize, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CardKind {
-    Occupy,
-    Attack,
-    Base,
-}
 
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Card {
     pub id: u32,
     pub kind: CardKind,
+    pub name: CardName,
+    pub attributes: CardAttributes,
+    pub effect: CardEffect,
+    pub effect_text: String,
     pub damage: Option<u8>,
 }
 
@@ -31,18 +37,17 @@ pub(super) struct PlayerCards {
 
 impl PlayerCards {
     pub fn new(role: PlayerRole) -> Self {
-        let mut deck = (0..CARDS_PER_DECK)
-            .map(|id| {
-                let kind = match (role, id % 2) {
-                    (PlayerRole::Attacker, 0) => CardKind::Occupy,
-                    (PlayerRole::Attacker, _) | (PlayerRole::Defender, 1) => CardKind::Attack,
-                    (PlayerRole::Defender, _) => CardKind::Base,
-                };
-                Card {
-                    id: id as u32,
-                    kind,
-                    damage: (kind == CardKind::Attack).then_some(1),
-                }
+        let mut deck = decks::definitions_for(role)
+            .into_iter()
+            .enumerate()
+            .map(|(id, definition)| Card {
+                id: id as u32,
+                kind: definition.kind,
+                name: definition.name,
+                attributes: definition.attributes,
+                effect: definition.effect,
+                effect_text: definition.effect_text.to_string(),
+                damage: definition.damage,
             })
             .collect::<Vec<_>>();
         shuffle(&mut deck);
@@ -55,23 +60,31 @@ impl PlayerCards {
 
     pub fn draw_to(&mut self, target_size: usize) {
         while self.hand.len() < target_size {
-            if self.deck.is_empty() {
-                if self.discard.is_empty() {
-                    break;
-                }
-                self.deck.append(&mut self.discard);
-                shuffle(&mut self.deck);
+            if !self.draw_one() {
+                break;
             }
-            if let Some(card) = self.deck.pop() {
-                self.hand.push(card);
+        }
+    }
+
+    pub fn draw_one(&mut self) -> bool {
+        if self.deck.is_empty() {
+            if self.discard.is_empty() {
+                return false;
             }
+            self.deck.append(&mut self.discard);
+            shuffle(&mut self.deck);
+        }
+        if let Some(card) = self.deck.pop() {
+            self.hand.push(card);
+            true
+        } else {
+            false
         }
     }
 
     pub fn discard(&mut self, card: Card) {
         self.discard.push(card);
     }
-
     pub fn deck_size(&self) -> usize {
         self.deck.len()
     }

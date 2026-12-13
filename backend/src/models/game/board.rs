@@ -1,5 +1,20 @@
 use serde::Serialize;
 
+use super::{
+    cards::{CardAttributes, CardKind, CardName},
+    rules::PlayerRole,
+};
+
+#[derive(Clone, Serialize)]
+pub struct PlacedCard {
+    pub owner: PlayerRole,
+    pub kind: CardKind,
+    pub name: CardName,
+    pub attributes: CardAttributes,
+    pub effect_text: String,
+    pub health: Option<u8>,
+}
+
 #[derive(Clone, Serialize)]
 pub struct GameCell {
     pub id: String,
@@ -9,6 +24,7 @@ pub struct GameCell {
     pub neighbors: Vec<String>,
     pub base_health: Option<u8>,
     pub occupied_by_attacker: bool,
+    pub placed_card: Option<PlacedCard>,
 }
 
 pub(super) fn build_cells() -> Vec<GameCell> {
@@ -20,6 +36,7 @@ pub(super) fn build_cells() -> Vec<GameCell> {
         neighbors: Vec::new(),
         base_health: None,
         occupied_by_attacker: false,
+        placed_card: None,
     }];
 
     for ring in 1..=3 {
@@ -32,6 +49,7 @@ pub(super) fn build_cells() -> Vec<GameCell> {
                 neighbors: Vec::new(),
                 base_health: None,
                 occupied_by_attacker: false,
+                placed_card: None,
             });
         }
     }
@@ -45,6 +63,7 @@ pub(super) fn build_cells() -> Vec<GameCell> {
             neighbors: Vec::new(),
             base_health: None,
             occupied_by_attacker: false,
+            placed_card: None,
         });
     }
 

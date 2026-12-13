@@ -17,11 +17,23 @@ export interface RoomView {
 }
 
 export type PlayerRole = 'attacker' | 'defender'
-export type CardKind = 'occupy' | 'attack' | 'base'
+export type CardKind = 'occupy' | 'attack' | 'placement' | 'firewall' | 'reclaim'
+export type CardName = 'standard' | 'vpn_equipment' | 'zero_day' | 'ransomware' | 'virus' | 'ddos' | 'f5_attack' | 'worm' | 'trojan_horse' | 'prompt_injection' | 'emot' | 'xss' | 'spyware' | 'firewall' | 'vpn' | 'ddos_scrubbing' | 'sandbox' | 'edr' | 'decoy' | 'waf' | 'backup' | 'reclaim'
+
+export interface CardAttributes {
+  secrecy: number
+  distribution: number
+  stealth: number
+  force: number
+}
 
 export interface GameCard {
   id: number
   kind: CardKind
+  name: CardName
+  attributes: CardAttributes
+  effect: 'none' | 'damage' | 'heavy_damage' | 'core_strike'
+  effect_text: string
   damage: number | null
 }
 
@@ -33,6 +45,14 @@ export interface GameCell {
   neighbors: string[]
   base_health: number | null
   occupied_by_attacker: boolean
+  placed_card: {
+    owner: PlayerRole
+    kind: CardKind
+    name: CardName
+    attributes: CardAttributes
+    effect_text: string
+    health: number | null
+  } | null
 }
 
 export interface GameLegalTargets {
@@ -40,16 +60,23 @@ export interface GameLegalTargets {
   attacker_attack: string[]
   defender_attack: string[]
   base: string[]
+  firewall: string[]
+  reclaim: string[]
 }
 
 export interface GamePublicView {
   cells: GameCell[]
+  firewalls: { from: string; to: string; health: number }[]
   core_health: number
   attacker_health: number
   round: number
   active_role: PlayerRole
-  phase: 'choosing_position' | 'playing'
+  phase: 'choosing_position' | 'planning' | 'resolving'
   winner: PlayerRole | null
+  attacker_submitted: boolean
+  defender_submitted: boolean
+  resolution_step: number | null
+  last_resolution: string | null
   attacker_hand_size: number
   defender_hand_size: number
   attacker_deck_size: number
@@ -66,6 +93,8 @@ export type GameAction =
   | { kind: 'occupy'; card_id: number; target_id: string }
   | { kind: 'attack'; card_id: number; target_id: string }
   | { kind: 'base'; card_id: number; target_id: string }
+  | { kind: 'firewall'; card_id: number; edge_from: string; edge_to: string }
+  | { kind: 'reclaim'; card_id: number; target_id: string }
 
 export interface QueuedGameAction {
   action: GameAction
@@ -246,6 +275,27 @@ export async function submitGameTurn(
         actions,
       }),
     }
+  )
+}
+
+export async function previewGameTurn(roomId: string, playerToken: string, actions: GameAction[]) {
+  return request<GamePublicView>(
+    `/api/rooms/${encodeURIComponent(roomId)}/game/preview`,
+    { method: 'POST', body: JSON.stringify({ player_token: playerToken, actions }) }
+  )
+}
+
+export async function advanceGameResolution(roomId: string, playerToken: string) {
+  return request<GameView>(
+    `/api/rooms/${encodeURIComponent(roomId)}/game/resolve`,
+    { method: 'POST', body: JSON.stringify({ player_token: playerToken }) }
+  )
+}
+
+export async function redrawGameCard(roomId: string, playerToken: string, cardId: number) {
+  return request<GameView>(
+    `/api/rooms/${encodeURIComponent(roomId)}/game/redraw`,
+    { method: 'POST', body: JSON.stringify({ player_token: playerToken, card_id: cardId }) }
   )
 }
 

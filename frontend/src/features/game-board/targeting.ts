@@ -6,7 +6,7 @@ import type {
   QueuedGameAction,
 } from '../../services/api'
 
-export type TargetKind = CardKind
+export type TargetKind = Exclude<CardKind, 'placement'> | 'base'
 
 export type TargetOptions = Record<TargetKind, string[]>
 
@@ -15,8 +15,8 @@ export function getTargetOptions(
   role: PlayerRole,
   queued: QueuedGameAction[]
 ): TargetOptions {
-  if (board.phase !== 'playing' || board.winner) {
-    return { occupy: [], attack: [], base: [] }
+  if (board.phase !== 'planning' || board.winner) {
+    return { occupy: [], attack: [], base: [], firewall: [], reclaim: [] }
   }
 
   if (queued.length === 0) {
@@ -25,11 +25,15 @@ export function getTargetOptions(
           occupy: board.legal_targets.occupy,
           attack: board.legal_targets.attacker_attack,
           base: [],
+          firewall: [],
+          reclaim: [],
         }
       : {
           occupy: [],
           attack: board.legal_targets.defender_attack,
           base: board.legal_targets.base,
+          firewall: board.legal_targets.firewall,
+          reclaim: board.legal_targets.reclaim,
         }
   }
 
@@ -42,12 +46,15 @@ export function getTargetOptions(
       .map((cell) => [cell.id, cell.base_health])
   )
   let coreHealth = board.core_health
+  const blockedEdges = new Set(board.firewalls.map((edge) => [edge.from, edge.to].sort().join('>')))
 
   for (const { action, card } of queued) {
     if (action.kind === 'occupy') {
       occupied.add(action.target_id)
     } else if (action.kind === 'base') {
       bases.set(action.target_id, 3)
+    } else if (action.kind === 'firewall') {
+      // Firewall edges are excluded from the selection list below.
     } else if (role === 'attacker') {
       if (action.target_id === 'core') {
         coreHealth = Math.max(0, coreHealth - (card.damage ?? 1))
@@ -60,7 +67,10 @@ export function getTargetOptions(
   }
 
   const isAdjacentToTerritory = (cell: GameCell) =>
-    cell.neighbors.some((neighborId) => occupied.has(neighborId))
+    cell.neighbors.some((neighborId) =>
+      occupied.has(neighborId)
+      && !blockedEdges.has([cell.id, neighborId].sort().join('>'))
+    )
   const isNextToBase = (cell: GameCell) =>
     cell.neighbors.some((neighborId) => neighborId === 'core' || bases.has(neighborId))
   const emptyCell = (cell: GameCell) =>
@@ -78,6 +88,8 @@ export function getTargetOptions(
         })
         .map((cell) => cell.id),
       base: [],
+      firewall: [],
+      reclaim: [],
     }
   }
 
@@ -88,5 +100,10 @@ export function getTargetOptions(
       .filter((cell) => emptyCell(cell)
         && (cell.ring === 1 && !cell.midpoint || isNextToBase(cell)))
       .map((cell) => cell.id),
+    firewall: board.legal_targets.firewall.filter((edge) =>
+      !queued.some(({ action }) => action.kind === 'firewall'
+        && (`${action.edge_from}>${action.edge_to}` === edge || `${action.edge_to}>${action.edge_from}` === edge))
+    ),
+    reclaim: board.legal_targets.reclaim,
   }
 }

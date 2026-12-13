@@ -155,6 +155,68 @@
   opacity: 0.6;
 }
 
+.board-firewall {
+  stroke: #ff6b4a;
+  stroke-width: 5;
+  opacity: 1;
+}
+
+.installed-firewall {
+  pointer-events: none;
+}
+
+.installed-firewall line {
+  stroke: #ff654f;
+  stroke-width: 7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px #17151e);
+}
+
+.installed-firewall text {
+  fill: #fff;
+  stroke: #17151e;
+  stroke-width: 2.5px;
+  paint-order: stroke;
+  font-size: 10px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+
+.legal-firewall-target {
+  cursor: pointer;
+  stroke: #f3c969;
+  stroke-width: 6;
+  stroke-dasharray: 6 4;
+  opacity: 1;
+}
+
+.board-road.legal-firewall-target:focus-visible {
+  outline: none;
+  stroke: #fff2bd;
+  stroke-width: 9;
+}
+
+.legend-firewall-target {
+  display: inline-block;
+  width: 18px;
+  border-top: 3px dashed #f3c969;
+  vertical-align: middle;
+}
+
+.legend-installed-firewall {
+  display: inline-block;
+  width: 18px;
+  border-top: 4px solid #ff654f;
+  vertical-align: middle;
+}
+
+.board-road.legal-attack-target {
+  cursor: pointer;
+  stroke: #f07167;
+  stroke-width: 9;
+  opacity: 0.9;
+}
+
 .board-cell {
   cursor: default;
   outline: none;
@@ -174,6 +236,16 @@
   font-weight: 700;
   pointer-events: none;
   text-anchor: middle;
+}
+
+.board-cell .placed-card-name {
+  fill: #fff0c4;
+  stroke: #17151e;
+  stroke-width: 2px;
+  paint-order: stroke;
+  font-size: 8px;
+  font-weight: 700;
+  pointer-events: none;
 }
 
 .board-cell .cell-health {
@@ -236,6 +308,11 @@
 
 .legal-base-target .target-indicator {
   stroke: #91c5ff;
+}
+
+.legal-reclaim-target .target-indicator {
+  stroke: #5fd49b;
+  stroke-width: 3;
 }
 
 .legal-target-cell:hover .target-indicator,
@@ -308,9 +385,33 @@
   border-top: 3px solid #df7771;
 }
 
-.game-card.base {
+.game-card.placement {
   border-top: 3px solid #77a8dc;
 }
+
+.game-card.firewall { border-top: 3px solid #d98be5; }
+.game-card.reclaim { border-top: 3px solid #7d9de8; }
+
+.hand-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--color-subtext);
+  font-size: 11px;
+}
+
+.redraw-card-button {
+  padding: 9px 12px;
+  color: var(--color-text);
+  background: #302a22;
+  border: 1px solid var(--color-gold);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.redraw-card-button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .game-card:hover:not(:disabled),
 .game-card.selected {

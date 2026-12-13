@@ -193,7 +193,11 @@ pub async fn set_rematch_ready(
         .role_for_token(&request.player_token)
         .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Invalid player token"))?;
 
-    if !room.game.as_ref().is_some_and(|game| game.public_view().winner.is_some()) {
+    if !room
+        .game
+        .as_ref()
+        .is_some_and(|game| game.public_view().winner.is_some())
+    {
         return Err(api_error(StatusCode::CONFLICT, "Game has not ended"));
     }
 

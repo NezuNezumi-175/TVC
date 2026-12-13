@@ -28,6 +28,56 @@ pub struct SubmitTurnRequest {
     actions: Vec<GameAction>,
 }
 
+#[derive(Deserialize)]
+pub struct PreviewTurnRequest {
+    player_token: String,
+    actions: Vec<GameAction>,
+}
+
+pub async fn preview_turn(
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    Json(request): Json<PreviewTurnRequest>,
+) -> Result<Json<crate::models::game::GamePublicView>, ApiError> {
+    let rooms = state.rooms.lock().await;
+    let room = rooms.get(&room_id).ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+    let role = room.role_for_token(&request.player_token)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Invalid player token"))?;
+    let game = room.game.as_ref().ok_or_else(|| api_error(StatusCode::CONFLICT, "Game has not started"))?;
+    game.preview_turn(role, &request.actions)
+        .map(Json)
+        .map_err(|message| api_error(StatusCode::CONFLICT, &message))
+}
+
+#[derive(Deserialize)]
+pub struct RedrawCardRequest {
+    player_token: String,
+    card_id: u32,
+}
+
+pub async fn redraw_card(
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    Json(request): Json<RedrawCardRequest>,
+) -> Result<Json<GameView>, ApiError> {
+    let mut rooms = state.rooms.lock().await;
+    let room = rooms
+        .get_mut(&room_id)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+    let role = room
+        .role_for_token(&request.player_token)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Invalid player token"))?;
+    let game = room
+        .game
+        .as_mut()
+        .ok_or_else(|| api_error(StatusCode::CONFLICT, "Game has not started"))?;
+    game.redraw_card(role, request.card_id)
+        .map_err(|message| api_error(StatusCode::CONFLICT, &message))?;
+    let view = game.view_for(role);
+    room.notify();
+    Ok(Json(view))
+}
+
 pub async fn get_game(
     State(state): State<AppState>,
     Path(room_id): Path<String>,
@@ -92,6 +142,41 @@ pub async fn submit_turn(
         .map_err(|message| api_error(StatusCode::CONFLICT, &message))?;
     let view = game.view_for(role);
     room.game = Some(game);
+    room.notify();
+    Ok(Json(view))
+}
+
+#[derive(Deserialize)]
+pub struct AdvanceResolutionRequest {
+    player_token: String,
+}
+
+/// The attacker client drives the shared, ordered resolution animation.
+pub async fn advance_resolution(
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    Json(request): Json<AdvanceResolutionRequest>,
+) -> Result<Json<GameView>, ApiError> {
+    let mut rooms = state.rooms.lock().await;
+    let room = rooms
+        .get_mut(&room_id)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+    let role = room
+        .role_for_token(&request.player_token)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Invalid player token"))?;
+    if role != crate::models::game::PlayerRole::Attacker {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the attacker client advances resolution",
+        ));
+    }
+    let game = room
+        .game
+        .as_mut()
+        .ok_or_else(|| api_error(StatusCode::CONFLICT, "Game has not started"))?;
+    game.advance_resolution()
+        .map_err(|message| api_error(StatusCode::CONFLICT, &message))?;
+    let view = game.view_for(role);
     room.notify();
     Ok(Json(view))
 }
