@@ -5,8 +5,13 @@ import {
   connectRoomSocket,
   setReady,
   startGame,
+  setRematchReady,
+  leaveRoom,
+  getGame,
   type RoomView,
+  type GameView,
 } from '../../services/api'
+import GameBoard from '../../features/game-board/GameBoard'
 
 import './RoomPage.css'
 
@@ -15,6 +20,7 @@ export default function RoomPage() {
   const navigate = useNavigate()
 
   const [room, setRoom] = useState<RoomView | null>(null)
+  const [game, setGame] = useState<GameView | null>(null)
   const [playerToken, setPlayerToken] = useState('')
   const [role, setRole] = useState('')
   const [error, setError] = useState('')
@@ -61,6 +67,21 @@ export default function RoomPage() {
 
         setRoom(data)
         setError('')
+        if (data.started) {
+          void getGame(roomId, playerToken)
+            .then((updatedGame) => {
+              if (active) setGame(updatedGame)
+            })
+            .catch((reason: unknown) => {
+              if (active) {
+                setError(
+                  reason instanceof Error
+                    ? reason.message
+                    : 'ゲーム情報を取得できませんでした'
+                )
+              }
+            })
+        }
       },
 
       // 通信エラー
@@ -154,6 +175,96 @@ export default function RoomPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleRematch = async () => {
+    if (!roomId || !playerToken || !room) return
+    try {
+      setLoading(true)
+      setError('')
+      setRoom(await setRematchReady(roomId, playerToken, !myRematchReady))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '再戦の選択に失敗しました')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleLeaveRoom = async () => {
+    if (!roomId || !playerToken || loading) return
+    try {
+      setLoading(true)
+      setError('')
+      await leaveRoom(roomId, playerToken)
+      sessionStorage.removeItem(`cvc:${roomId}:token`)
+      sessionStorage.removeItem(`cvc:${roomId}:role`)
+      navigate('/lobby')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '部屋の退出に失敗しました')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const myRematchReady = role === 'host'
+    ? room?.host_rematch_ready ?? false
+    : room?.guest_rematch_ready ?? false
+  const opponentRematchReady = role === 'host'
+    ? room?.guest_rematch_ready ?? false
+    : room?.host_rematch_ready ?? false
+
+  if (room?.started && room.game && playerToken && (role === 'host' || role === 'guest')) {
+    if (room.game.winner) {
+      const myRole = role === 'host' ? 'attacker' : 'defender'
+      return (
+        <main className="app result-screen">
+          <header className="header">
+            <div className="logo">C<span>×</span>C</div>
+            <div className="header-label">ONLINE CARD BATTLE</div>
+          </header>
+          <section className="result-panel" aria-labelledby="result-title">
+            <p className="eyebrow">ROOM {room.room_id} · GAME RESULT</p>
+            <h1 id="result-title">{room.game.winner === myRole ? 'VICTORY' : 'DEFEAT'}</h1>
+            <p className="result-message">
+              {room.game.winner === myRole ? 'あなたの勝利です！' : 'あなたの敗北です。'}
+            </p>
+            <div className="result-stats">
+              <span>最終ラウンド <strong>{room.game.round}</strong></span>
+              <span>核拠点耐久 <strong>{room.game.core_health}</strong></span>
+              <span>攻撃側耐久 <strong>{room.game.attacker_health}</strong></span>
+            </div>
+            <button className="start-game-button" disabled={loading} onClick={() => void handleRematch()}>
+              {myRematchReady ? '再戦の選択を取り消す' : 'もう一度対戦する'}
+            </button>
+            <p className="room-message" aria-live="polite">
+              {myRematchReady
+                ? opponentRematchReady ? '新しいゲームを準備しています…' : '相手の再戦選択を待っています。'
+                : opponentRematchReady ? '相手は再戦を希望しています。'
+                  : '再戦するか、ロビーへ戻るか選んでください。'}
+            </p>
+            <button className="back-button" disabled={loading} onClick={() => void handleLeaveRoom()}>
+              {loading ? '退出中...' : 'ロビーへ戻る'}
+            </button>
+            {error && <p role="alert" className="api-error">{error}</p>}
+          </section>
+          <footer className="footer">
+            <span>CRACKER VS COMPANY</span>
+            <span>WEB EDITION / DEVELOPMENT BUILD</span>
+          </footer>
+        </main>
+      )
+    }
+
+    return (
+      <GameBoard
+        roomId={room.room_id}
+        playerToken={playerToken}
+        playerRole={role === 'host' ? 'attacker' : 'defender'}
+        publicGame={room.game}
+        game={game}
+        onGameUpdate={setGame}
+      />
+    )
   }
 
   return (
@@ -289,9 +400,10 @@ export default function RoomPage() {
 
         <button
           className="back-button"
-          onClick={() => navigate('/lobby')}
+          disabled={loading || !playerToken}
+          onClick={() => void handleLeaveRoom()}
         >
-          ← 部屋一覧へ戻る
+          {loading ? '退出中...' : '← ロビーへ戻る'}
         </button>
       </section>
 

@@ -15,7 +15,10 @@ use axum::{
 use tokio::sync::Mutex;
 use tower_http::cors::CorsLayer;
 
-use api::rooms::{create_room, get_room, join_room, set_ready, start_game};
+use api::{
+    game::{choose_position, get_game, submit_turn},
+    rooms::{create_room, get_room, join_room, leave_room, set_ready, set_rematch_ready, start_game},
+};
 
 use database::connection::create_pool;
 
@@ -55,6 +58,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/rooms/{room_id}/join", post(join_room))
         .route("/api/rooms/{room_id}/ready", post(set_ready))
         .route("/api/rooms/{room_id}/start", post(start_game))
+        .route("/api/rooms/{room_id}/rematch", post(set_rematch_ready))
+        .route("/api/rooms/{room_id}/leave", post(leave_room))
+        .route("/api/rooms/{room_id}/game", get(get_game))
+        .route("/api/rooms/{room_id}/game/position", post(choose_position))
+        .route("/api/rooms/{room_id}/game/turn", post(submit_turn))
         .route("/api/rooms/{room_id}/ws", get(room_websocket))
         .with_state(state)
         .layer(CorsLayer::permissive());

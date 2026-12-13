@@ -1,0 +1,459 @@
+.game-screen {
+  min-height: 100vh;
+}
+
+.game-layout {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 0 42px;
+}
+
+.game-heading,
+.game-status-bar,
+.hand-heading,
+.queued-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.game-heading h1 {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  letter-spacing: 3px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.turn-status {
+  display: grid;
+  gap: 6px;
+  color: var(--color-subtext);
+  font-size: 12px;
+  text-align: right;
+}
+
+.turn-status strong {
+  color: var(--color-gold-light);
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.game-status-bar {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-top: 20px;
+  padding: 12px 16px;
+  background: #ffffff08;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.health-stat {
+  display: grid;
+  min-width: 110px;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.health-stat span {
+  color: var(--color-subtext);
+}
+
+.health-stat strong {
+  font-size: 17px;
+}
+
+.attacker-stat strong {
+  color: #ff8e83;
+}
+
+.core-stat strong {
+  color: var(--color-gold-light);
+}
+
+.turn-hint {
+  flex: 1;
+  min-width: 180px;
+  color: var(--color-text);
+  font-size: 12px;
+  text-align: right;
+}
+
+.board-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 12px 4px 0;
+  color: var(--color-subtext);
+  font-size: 11px;
+}
+
+.board-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.board-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.legend-occupied {
+  color: #ffaaa1;
+  background: #a8403e;
+}
+
+.legend-occupy-target {
+  color: #71d5af;
+}
+
+.legend-attack-target {
+  color: #ff8e83;
+}
+
+.legend-base-target {
+  color: #91c5ff;
+}
+
+.game-board-panel {
+  display: flex;
+  justify-content: center;
+  margin: 16px auto;
+  padding: 4px;
+  background:
+    radial-gradient(ellipse at center, #272435 0%, #17171e 72%);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.hex-board {
+  display: block;
+  width: min(100%, 680px);
+  height: auto;
+  max-height: 560px;
+}
+
+.board-road {
+  stroke: #777383;
+  stroke-width: 2;
+  opacity: 0.6;
+}
+
+.board-cell {
+  cursor: default;
+  outline: none;
+}
+
+.board-cell circle {
+  fill: #24232d;
+  stroke: #b6b2c4;
+  stroke-width: 2;
+  transition: fill 120ms ease, stroke 120ms ease, transform 120ms ease;
+}
+
+.board-cell text {
+  fill: #f5f5f5;
+  font-family: var(--font-main);
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+  text-anchor: middle;
+}
+
+.board-cell .cell-health {
+  fill: var(--color-gold-light);
+  font-family: var(--font-display);
+  font-size: 10px;
+}
+
+.board-cell:hover circle,
+.board-cell:focus-visible circle {
+  stroke: var(--color-gold-light);
+  stroke-width: 3;
+}
+
+.core-cell circle {
+  fill: #80602d;
+  stroke: var(--color-gold-light);
+}
+
+.base-cell circle {
+  fill: #37608d;
+  stroke: #91c5ff;
+}
+
+.attacker-cell circle {
+  fill: #8d393e;
+  stroke: #ffaaa1;
+  stroke-width: 2.5;
+}
+
+.midpoint-cell circle {
+  fill: #31303a;
+}
+
+.start-choice-cell circle {
+  fill: #7a5a29;
+  stroke: var(--color-gold-light);
+  stroke-width: 3;
+}
+
+.legal-target-cell,
+.start-choice-cell {
+  cursor: pointer;
+}
+
+.target-indicator {
+  fill: transparent !important;
+  stroke-width: 3 !important;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+.legal-occupy-target .target-indicator {
+  stroke: #71d5af;
+}
+
+.legal-attack-target .target-indicator {
+  stroke: #ff8e83;
+}
+
+.legal-base-target .target-indicator {
+  stroke: #91c5ff;
+}
+
+.legal-target-cell:hover .target-indicator,
+.legal-target-cell:focus-visible .target-indicator {
+  stroke-width: 5 !important;
+  stroke-dasharray: none;
+}
+
+.game-result {
+  margin: 12px 0;
+  color: var(--color-gold-light);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.game-controls {
+  padding: 18px;
+  background: #ffffff08;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.hand-heading h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.hand-heading h2 span,
+.hand-heading > span {
+  color: var(--color-subtext);
+  font-family: var(--font-main);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.game-hand {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.game-card {
+  display: flex;
+  min-height: 98px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 10px;
+  color: var(--color-text);
+  background: #1b1a23;
+  border: 1px solid #ffffff24;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-card.occupy {
+  border-top: 3px solid #71b6a2;
+}
+
+.game-card.attack {
+  border-top: 3px solid #df7771;
+}
+
+.game-card.base {
+  border-top: 3px solid #77a8dc;
+}
+
+.game-card:hover:not(:disabled),
+.game-card.selected {
+  border-color: var(--color-gold-light);
+  background: #302a22;
+}
+
+.game-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.card-kind {
+  color: var(--color-gold-light);
+  font-size: 10px;
+}
+
+.game-card strong {
+  font-size: 14px;
+}
+
+.game-card small {
+  color: var(--color-subtext);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.empty-hand {
+  grid-column: 1 / -1;
+  color: var(--color-subtext);
+  font-size: 12px;
+}
+
+.queued-actions {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.queued-heading strong {
+  font-size: 12px;
+}
+
+.queued-heading strong span {
+  color: var(--color-subtext);
+  font-weight: 400;
+}
+
+.clear-actions,
+.queued-actions li button {
+  color: var(--color-subtext);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.clear-actions:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.queued-actions ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.queued-actions li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  padding: 9px;
+  color: var(--color-subtext);
+  background: #111116;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.queued-actions li.filled {
+  color: var(--color-text);
+}
+
+.queued-actions li > span {
+  color: var(--color-gold);
+  font-family: var(--font-display);
+}
+
+.queued-actions li button {
+  margin-left: auto;
+  font-size: 18px;
+}
+
+.end-turn-button {
+  width: 100%;
+  padding: 12px;
+  color: #17151b;
+  background: linear-gradient(135deg, #e7a84b, #ffd18a);
+  border: 0;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.end-turn-button:disabled {
+  color: #888590;
+  background: #44414a;
+  cursor: not-allowed;
+}
+
+.game-error {
+  margin-bottom: 0;
+  color: #ff7777;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .game-layout {
+    padding-top: 20px;
+  }
+
+  .game-heading h1 {
+    font-size: 23px;
+  }
+
+  .game-status-bar {
+    gap: 12px;
+  }
+
+  .turn-hint {
+    flex-basis: 100%;
+    text-align: left;
+  }
+
+  .game-hand {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .game-controls {
+    padding: 12px;
+  }
+}

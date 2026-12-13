@@ -1,5 +1,68 @@
 /* 部屋画面 */
 
+.result-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.result-panel {
+  width: min(100% - 32px, 620px);
+  margin: auto;
+  padding: 56px 32px;
+  text-align: center;
+  background: #ffffff08;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+}
+
+.result-panel h1 {
+  margin: 18px 0 8px;
+  color: #e7a84b;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(38px, 9vw, 64px);
+  letter-spacing: 4px;
+}
+
+.result-message {
+  color: #f2f0f5;
+  font-size: 20px;
+}
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 32px 0;
+  color: #aaa7b7;
+  font-size: 12px;
+}
+
+.result-stats span {
+  display: grid;
+  gap: 8px;
+  padding: 14px 8px;
+  background: #101116;
+  border-radius: 4px;
+}
+
+.result-stats strong {
+  color: #fff;
+  font-size: 20px;
+}
+
+.result-panel .start-game-button,
+.result-panel .back-button {
+  max-width: 360px;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.result-panel .room-message {
+  margin: 18px 0 0;
+}
+
 .room-screen {
   width: 100%;
   max-width: 900px;

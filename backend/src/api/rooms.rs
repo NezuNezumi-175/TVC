@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::{
     error::{ApiError, api_error},
+    models::game::Game,
     models::room::{Room, RoomView},
     state::AppState,
 };
@@ -45,6 +46,44 @@ pub struct ReadyRequest {
 #[derive(Deserialize)]
 pub struct StartRequest {
     player_token: String,
+}
+
+#[derive(Deserialize)]
+pub struct LeaveRequest {
+    player_token: String,
+}
+
+#[derive(Serialize)]
+pub struct LeaveResponse {
+    deleted: bool,
+}
+
+pub async fn leave_room(
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    Json(request): Json<LeaveRequest>,
+) -> Result<Json<LeaveResponse>, ApiError> {
+    let mut rooms = state.rooms.lock().await;
+    let room = rooms
+        .get(&room_id)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+
+    if room.role_for_token(&request.player_token).is_none() {
+        return Err(api_error(StatusCode::UNAUTHORIZED, "Invalid player token"));
+    }
+
+    let result = sqlx::query("DELETE FROM rooms WHERE room_id = $1")
+        .bind(&room_id)
+        .execute(&state.db)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to delete room"))?;
+
+    if result.rows_affected() == 0 {
+        return Err(api_error(StatusCode::NOT_FOUND, "Room not found"));
+    }
+
+    rooms.remove(&room_id);
+    Ok(Json(LeaveResponse { deleted: true }))
 }
 
 // ==========================================
@@ -108,6 +147,10 @@ pub async fn create_room(
         guest_ready: false,
 
         started: false,
+        host_rematch_ready: false,
+        guest_rematch_ready: false,
+
+        game: None,
 
         updates,
     };
@@ -129,6 +172,45 @@ pub async fn create_room(
         role: "host".to_string(),
         room: view,
     }))
+}
+
+#[derive(Deserialize)]
+pub struct RematchRequest {
+    player_token: String,
+    ready: bool,
+}
+
+pub async fn set_rematch_ready(
+    State(state): State<AppState>,
+    Path(room_id): Path<String>,
+    Json(request): Json<RematchRequest>,
+) -> Result<Json<RoomView>, ApiError> {
+    let mut rooms = state.rooms.lock().await;
+    let room = rooms
+        .get_mut(&room_id)
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+    let role = room
+        .role_for_token(&request.player_token)
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Invalid player token"))?;
+
+    if !room.game.as_ref().is_some_and(|game| game.public_view().winner.is_some()) {
+        return Err(api_error(StatusCode::CONFLICT, "Game has not ended"));
+    }
+
+    match role {
+        crate::models::game::PlayerRole::Attacker => room.host_rematch_ready = request.ready,
+        crate::models::game::PlayerRole::Defender => room.guest_rematch_ready = request.ready,
+    }
+
+    if room.host_rematch_ready && room.guest_rematch_ready {
+        room.game = Some(Game::new());
+        room.host_rematch_ready = false;
+        room.guest_rematch_ready = false;
+    }
+
+    let view = room.to_view();
+    room.notify();
+    Ok(Json(view))
 }
 
 // ==========================================
@@ -169,6 +251,9 @@ pub async fn get_room(
         guest_ready,
         guest_joined,
         started,
+        host_rematch_ready: false,
+        guest_rematch_ready: false,
+        game: None,
     };
 
     Ok(Json(view))
@@ -482,6 +567,7 @@ pub async fn start_game(
     room.host_ready = host_ready;
     room.guest_ready = guest_ready;
     room.started = started;
+    room.game = Some(Game::new());
 
     let view = room.to_view();
 

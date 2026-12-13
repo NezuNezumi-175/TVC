@@ -1,6 +1,8 @@
 use serde::Serialize;
 use tokio::sync::broadcast;
 
+use crate::models::game::{Game, GamePublicView, PlayerRole};
+
 // ==========================================
 // 部屋データ
 // ==========================================
@@ -15,6 +17,11 @@ pub struct Room {
     pub guest_ready: bool,
 
     pub started: bool,
+
+    pub host_rematch_ready: bool,
+    pub guest_rematch_ready: bool,
+
+    pub game: Option<Game>,
 
     pub updates: broadcast::Sender<RoomView>,
 }
@@ -32,6 +39,9 @@ pub struct RoomView {
 
     pub guest_joined: bool,
     pub started: bool,
+    pub host_rematch_ready: bool,
+    pub guest_rematch_ready: bool,
+    pub game: Option<GamePublicView>,
 }
 
 // ==========================================
@@ -48,6 +58,19 @@ impl Room {
 
             guest_joined: self.guest_token.is_some(),
             started: self.started,
+            host_rematch_ready: self.host_rematch_ready,
+            guest_rematch_ready: self.guest_rematch_ready,
+            game: self.game.as_ref().map(Game::public_view),
+        }
+    }
+
+    pub fn role_for_token(&self, token: &str) -> Option<PlayerRole> {
+        if self.host_token == token {
+            Some(PlayerRole::Attacker)
+        } else if self.guest_token.as_deref() == Some(token) {
+            Some(PlayerRole::Defender)
+        } else {
+            None
         }
     }
 
