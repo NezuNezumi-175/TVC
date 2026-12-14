@@ -28,7 +28,7 @@ pub struct Card {
     pub damage: Option<u8>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Deserialize, Serialize)]
 pub(super) struct PlayerCards {
     pub hand: Vec<Card>,
     deck: Vec<Card>,

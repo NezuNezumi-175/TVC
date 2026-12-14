@@ -14,6 +14,7 @@ use serde::Deserialize;
 use tokio::sync::broadcast;
 
 use crate::{
+    database::persistence::{lock_room, refresh_room},
     error::{ApiError, api_error},
     models::room::RoomView,
     state::AppState,
@@ -39,6 +40,12 @@ pub async fn room_websocket(
     Path(room_id): Path<String>,
     Query(query): Query<WsQuery>,
 ) -> Result<Response, ApiError> {
+    let _room_lock = lock_room(&state, &room_id)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to lock room"))?;
+    refresh_room(&state, &room_id, false)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
     let (initial_view, receiver) = {
         let rooms = state.rooms.lock().await;
 

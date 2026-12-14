@@ -42,7 +42,7 @@ pub enum GameAction {
     },
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct FirewallEdge {
     pub from: String,
     pub to: String,
@@ -94,7 +94,7 @@ pub struct GameView {
     pub hand: Vec<Card>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Game {
     cells: Vec<GameCell>,
     firewalls: Vec<FirewallEdge>,
@@ -226,7 +226,11 @@ impl Game {
 
     /// Rebuilds a selection preview from the live game for each request. The clone is
     /// never stored, so preview actions cannot affect turn resolution.
-    pub fn preview_turn(&self, role: PlayerRole, actions: &[GameAction]) -> Result<GamePublicView, String> {
+    pub fn preview_turn(
+        &self,
+        role: PlayerRole,
+        actions: &[GameAction],
+    ) -> Result<GamePublicView, String> {
         if self.phase != GamePhase::Planning || self.winner.is_some() {
             return Err("The round is not accepting selections".to_string());
         }
@@ -240,8 +244,13 @@ impl Game {
             if played_ids.contains(&card_id) {
                 return Err("A card can only be played once per turn".to_string());
             }
-            let card = preview.cards_for(role).hand.iter().find(|card| card.id == card_id)
-                .ok_or_else(|| "The selected card is not in your hand".to_string())?.clone();
+            let card = preview
+                .cards_for(role)
+                .hand
+                .iter()
+                .find(|card| card.id == card_id)
+                .ok_or_else(|| "The selected card is not in your hand".to_string())?
+                .clone();
             if card.kind != expected_kind {
                 return Err("The selected card does not match this action".to_string());
             }
@@ -1038,23 +1047,56 @@ mod tests {
         game.choose_start(PlayerRole::Attacker, "r3m-0").unwrap();
         let occupy_target = "r3-0".to_string();
         let attack_target = "r1-0".to_string();
-        game.cell_mut(&occupy_target).unwrap().neighbors.push(attack_target.clone());
-        game.cell_mut(&attack_target).unwrap().neighbors.push(occupy_target.clone());
+        game.cell_mut(&occupy_target)
+            .unwrap()
+            .neighbors
+            .push(attack_target.clone());
+        game.cell_mut(&attack_target)
+            .unwrap()
+            .neighbors
+            .push(occupy_target.clone());
         game.cell_mut(&attack_target).unwrap().base_health = Some(3);
         let occupy_id = game.attacker_cards.hand[0].id;
         let attack_id = game.attacker_cards.hand[1].id;
         game.attacker_cards.hand[0].kind = CardKind::Occupy;
         game.attacker_cards.hand[1].kind = CardKind::Attack;
         let actions = [
-            GameAction::Occupy { card_id: occupy_id, target_id: occupy_target.clone() },
-            GameAction::Attack { card_id: attack_id, target_id: attack_target.clone() },
+            GameAction::Occupy {
+                card_id: occupy_id,
+                target_id: occupy_target.clone(),
+            },
+            GameAction::Attack {
+                card_id: attack_id,
+                target_id: attack_target.clone(),
+            },
         ];
         let original_health = game.cell(&attack_target).unwrap().base_health;
         let preview = game.preview_turn(PlayerRole::Attacker, &actions).unwrap();
-        assert!(preview.cells.iter().find(|cell| cell.id == occupy_target).unwrap().occupied_by_attacker);
-        assert_eq!(preview.cells.iter().find(|cell| cell.id == attack_target).unwrap().base_health, Some(2));
-        assert_eq!(game.cell(&occupy_target).unwrap().occupied_by_attacker, false);
-        assert_eq!(game.cell(&attack_target).unwrap().base_health, original_health);
+        assert!(
+            preview
+                .cells
+                .iter()
+                .find(|cell| cell.id == occupy_target)
+                .unwrap()
+                .occupied_by_attacker
+        );
+        assert_eq!(
+            preview
+                .cells
+                .iter()
+                .find(|cell| cell.id == attack_target)
+                .unwrap()
+                .base_health,
+            Some(2)
+        );
+        assert_eq!(
+            game.cell(&occupy_target).unwrap().occupied_by_attacker,
+            false
+        );
+        assert_eq!(
+            game.cell(&attack_target).unwrap().base_health,
+            original_health
+        );
         assert_eq!(game.attacker_cards.hand.len(), STARTING_HAND_SIZE);
     }
 
@@ -1064,13 +1106,19 @@ mod tests {
         game.choose_start(PlayerRole::Attacker, "r3m-0").unwrap();
         game.attacker_cards.hand[0].kind = CardKind::Occupy;
         let before = game.public_view();
-        let result = game.preview_turn(PlayerRole::Attacker, &[GameAction::Occupy {
-            card_id: game.attacker_cards.hand[0].id,
-            target_id: "core".to_string(),
-        }]);
+        let result = game.preview_turn(
+            PlayerRole::Attacker,
+            &[GameAction::Occupy {
+                card_id: game.attacker_cards.hand[0].id,
+                target_id: "core".to_string(),
+            }],
+        );
         assert!(result.is_err());
         assert_eq!(game.public_view().cells[0].id, before.cells[0].id);
-        assert_eq!(game.public_view().legal_targets.occupy, before.legal_targets.occupy);
+        assert_eq!(
+            game.public_view().legal_targets.occupy,
+            before.legal_targets.occupy
+        );
         assert_eq!(game.attacker_cards.hand.len(), STARTING_HAND_SIZE);
     }
 

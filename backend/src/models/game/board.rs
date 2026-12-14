@@ -1,11 +1,11 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{
     cards::{CardAttributes, CardKind, CardName},
     rules::PlayerRole,
 };
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct PlacedCard {
     pub owner: PlayerRole,
     pub kind: CardKind,
@@ -15,7 +15,7 @@ pub struct PlacedCard {
     pub health: Option<u8>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct GameCell {
     pub id: String,
     pub ring: u8,

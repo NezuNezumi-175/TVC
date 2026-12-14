@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use sqlx::PgPool;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Semaphore};
 
 use crate::models::room::Room;
 
@@ -17,4 +17,8 @@ pub struct AppStateInner {
 
     // PostgreSQL接続プール
     pub db: PgPool,
+
+    // Leave pool capacity available for the queries performed while a
+    // PostgreSQL advisory transaction lock is held.
+    pub room_action_slots: Arc<Semaphore>,
 }

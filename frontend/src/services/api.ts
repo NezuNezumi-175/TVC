@@ -1,5 +1,6 @@
 
-const API_BASE_URL = 'http://127.0.0.1:3000'
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '')
+const WEBSOCKET_BASE_URL = (import.meta.env.VITE_WEBSOCKET_BASE_URL || API_BASE_URL.replace(/^http/, 'ws')).replace(/\/+$/, '')
 
 // ==========================================
 // 部屋情報の型定義
@@ -311,7 +312,7 @@ export function connectRoomSocket(
 ): WebSocket {
 
   const url =
-    `ws://127.0.0.1:3000/api/rooms/${encodeURIComponent(roomId)}/ws` +
+    `${WEBSOCKET_BASE_URL}/api/rooms/${encodeURIComponent(roomId)}/ws` +
     `?token=${encodeURIComponent(playerToken)}`
 
   const socket = new WebSocket(url)

@@ -11,7 +11,9 @@ use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use crate::{
+    database::persistence::{lock_room, persist_room, refresh_room},
     error::{ApiError, api_error},
+    logging,
     models::game::Game,
     models::room::{Room, RoomView},
     state::AppState,
@@ -63,6 +65,12 @@ pub async fn leave_room(
     Path(room_id): Path<String>,
     Json(request): Json<LeaveRequest>,
 ) -> Result<Json<LeaveResponse>, ApiError> {
+    let _room_lock = lock_room(&state, &room_id)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to lock room"))?;
+    refresh_room(&state, &room_id, false)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
     let mut rooms = state.rooms.lock().await;
     let room = rooms
         .get(&room_id)
@@ -81,8 +89,19 @@ pub async fn leave_room(
     if result.rows_affected() == 0 {
         return Err(api_error(StatusCode::NOT_FOUND, "Room not found"));
     }
+    sqlx::query("SELECT pg_notify('room_updates', $1)")
+        .bind(&room_id)
+        .execute(&state.db)
+        .await
+        .map_err(|_| {
+            api_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to publish room update",
+            )
+        })?;
 
     rooms.remove(&room_id);
+    logging::event("room.left", Some(&room_id), "status=deleted");
     Ok(Json(LeaveResponse { deleted: true }))
 }
 
@@ -161,6 +180,7 @@ pub async fn create_room(
         let mut rooms = state.rooms.lock().await;
         rooms.insert(room_id.clone(), room);
     }
+    logging::event("room.created", Some(&room_id), "role=host");
 
     // ======================================
     // レスポンス
@@ -185,6 +205,12 @@ pub async fn set_rematch_ready(
     Path(room_id): Path<String>,
     Json(request): Json<RematchRequest>,
 ) -> Result<Json<RoomView>, ApiError> {
+    let _room_lock = lock_room(&state, &room_id)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to lock room"))?;
+    refresh_room(&state, &room_id, false)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
     let mut rooms = state.rooms.lock().await;
     let room = rooms
         .get_mut(&room_id)
@@ -206,13 +232,30 @@ pub async fn set_rematch_ready(
         crate::models::game::PlayerRole::Defender => room.guest_rematch_ready = request.ready,
     }
 
+    let mut rematch_started = false;
     if room.host_rematch_ready && room.guest_rematch_ready {
         room.game = Some(Game::new());
         room.host_rematch_ready = false;
         room.guest_rematch_ready = false;
+        rematch_started = true;
     }
 
+    persist_room(&state.db, room).await.map_err(|_| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to save room state",
+        )
+    })?;
+
     let view = room.to_view();
+    logging::event(
+        "room.rematch_ready",
+        Some(&room_id),
+        &format!("role={role:?} ready={}", request.ready),
+    );
+    if rematch_started {
+        logging::event("game.rematch_started", Some(&room_id), "status=started");
+    }
     room.notify();
     Ok(Json(view))
 }
@@ -227,14 +270,29 @@ pub async fn get_room(
     Path(room_id): Path<String>,
 ) -> Result<Json<RoomView>, ApiError> {
     // PostgreSQLから部屋情報を取得
-    let room = sqlx::query_as::<_, (String, bool, bool, bool, bool)>(
+    let room = sqlx::query_as::<
+        _,
+        (
+            String,
+            bool,
+            bool,
+            bool,
+            bool,
+            bool,
+            bool,
+            Option<sqlx::types::Json<Game>>,
+        ),
+    >(
         r#"
         SELECT
             room_id,
             host_ready,
             guest_ready,
             (guest_token IS NOT NULL) AS guest_joined,
-            started
+            started,
+            host_rematch_ready,
+            guest_rematch_ready,
+            game_state
         FROM rooms
         WHERE room_id = $1
         "#,
@@ -245,8 +303,16 @@ pub async fn get_room(
     .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
 
     // 部屋が存在しない場合
-    let (room_id, host_ready, guest_ready, guest_joined, started) =
-        room.ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
+    let (
+        room_id,
+        host_ready,
+        guest_ready,
+        guest_joined,
+        started,
+        host_rematch_ready,
+        guest_rematch_ready,
+        game,
+    ) = room.ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Room not found"))?;
 
     // RoomViewに変換
     let view = RoomView {
@@ -255,9 +321,9 @@ pub async fn get_room(
         guest_ready,
         guest_joined,
         started,
-        host_rematch_ready: false,
-        guest_rematch_ready: false,
-        game: None,
+        host_rematch_ready,
+        guest_rematch_ready,
+        game: game.map(|state| state.0.public_view()),
     };
 
     Ok(Json(view))
@@ -267,6 +333,12 @@ pub async fn join_room(
     State(state): State<AppState>,
     Path(room_id): Path<String>,
 ) -> Result<Json<JoinRoomResponse>, ApiError> {
+    let _room_lock = lock_room(&state, &room_id)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to lock room"))?;
+    refresh_room(&state, &room_id, false)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
     // メモリ上の部屋情報を確認
     let mut rooms = state.rooms.lock().await;
 
@@ -338,7 +410,15 @@ pub async fn join_room(
 
     room.guest_token = Some(player_token.clone());
 
+    persist_room(&state.db, room).await.map_err(|_| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to save room state",
+        )
+    })?;
+
     let view = room.to_view();
+    logging::event("room.joined", Some(&room_id), "role=guest");
 
     // WebSocketで変更を通知
     room.notify();
@@ -360,6 +440,12 @@ pub async fn set_ready(
     Path(room_id): Path<String>,
     Json(request): Json<ReadyRequest>,
 ) -> Result<Json<RoomView>, ApiError> {
+    let _room_lock = lock_room(&state, &room_id)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to lock room"))?;
+    refresh_room(&state, &room_id, false)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
     // メモリ上の部屋情報を確認
     let mut rooms = state.rooms.lock().await;
 
@@ -452,7 +538,19 @@ pub async fn set_ready(
     room.host_ready = host_ready;
     room.guest_ready = guest_ready;
 
+    persist_room(&state.db, room).await.map_err(|_| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to save room state",
+        )
+    })?;
+
     let view = room.to_view();
+    logging::event(
+        "room.ready_changed",
+        Some(&room_id),
+        &format!("host_ready={host_ready} guest_ready={guest_ready}"),
+    );
 
     // WebSocketで変更を通知
     room.notify();
@@ -469,6 +567,12 @@ pub async fn start_game(
     Path(room_id): Path<String>,
     Json(request): Json<StartRequest>,
 ) -> Result<Json<RoomView>, ApiError> {
+    let _room_lock = lock_room(&state, &room_id)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to lock room"))?;
+    refresh_room(&state, &room_id, false)
+        .await
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch room"))?;
     // メモリ上の部屋情報を確認
     let mut rooms = state.rooms.lock().await;
 
@@ -480,10 +584,20 @@ pub async fn start_game(
     // PostgreSQLでゲーム開始条件を確認・更新
     // ======================================
 
+    // Write the initial game state in the same statement as `started`, so a
+    // process restart cannot leave a started room without a restorable game.
+    let game = Game::new();
+    let game_state = serde_json::to_value(&game).map_err(|_| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to encode game state",
+        )
+    })?;
+
     let updated = sqlx::query_as::<_, (bool, bool, bool)>(
         r#"
         UPDATE rooms
-        SET started = TRUE
+        SET started = TRUE, game_state = $3
         WHERE room_id = $1
           AND host_token = $2
           AND guest_token IS NOT NULL
@@ -495,6 +609,7 @@ pub async fn start_game(
     )
     .bind(&room_id)
     .bind(&request.player_token)
+    .bind(sqlx::types::Json(game_state))
     .fetch_optional(&state.db)
     .await
     .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to start game"))?;
@@ -571,9 +686,17 @@ pub async fn start_game(
     room.host_ready = host_ready;
     room.guest_ready = guest_ready;
     room.started = started;
-    room.game = Some(Game::new());
+    room.game = Some(game);
+
+    persist_room(&state.db, room).await.map_err(|_| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to save room state",
+        )
+    })?;
 
     let view = room.to_view();
+    logging::event("game.started", Some(&room_id), "status=started");
 
     // WebSocketで変更を通知
     room.notify();
