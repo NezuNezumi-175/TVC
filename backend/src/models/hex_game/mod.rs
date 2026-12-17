@@ -5,6 +5,7 @@ pub mod game;
 pub mod phase;
 pub mod pieces;
 pub mod placement;
+pub mod protocol;
 pub mod scan;
 pub mod victory;
 pub mod view;

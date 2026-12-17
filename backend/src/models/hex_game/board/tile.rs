@@ -45,7 +45,7 @@ impl Tile {
             return Err("不動タイルには置けません".to_string());
         }
         if self.piece.is_some() {
-            return Err("すでに駒があります".to_string());
+            return Err("そこには置けません".to_string());
         }
         self.piece = Some(kind);
         self.scan_immune = kind ==PieceKind::Anonymous;
