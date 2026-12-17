@@ -1,0 +1,240 @@
+import type { MouseEvent } from "react";
+import {
+  coordKey,
+  sameCoord,
+  type BoardView,
+  type Coord,
+  type PieceKind,
+  type ScanRecord,
+  type TileView,
+} from "../../types/hexGame";
+import {
+  axialToPixel,
+  generateAllCoords,
+  getBoardViewBox,
+  hexPolygonPoints,
+} from "./hexMath";
+
+const HEX_RADIUS = 30;
+
+const PIECE_LABEL: Record<PieceKind, { short: string; fill: string }> = {
+  Distributed: { short: "分", fill: "#f97316" },
+  Anonymous: { short: "匿", fill: "#a855f7" },
+  Attack: { short: "攻", fill: "#ef4444" },
+  Vpn: { short: "VPN", fill: "#0ea5e9" },
+  Secure: { short: "探", fill: "#06b6d4" },
+  AntiVirus: { short: "防", fill: "#10b981" },
+  Backup: { short: "BK", fill: "#eab308" },
+};
+
+export interface HexBoardProps {
+  board?: BoardView | null;
+  selectedCoord?: Coord | null;
+  highlightedCoords?: Coord[];
+  myFlags?: Coord[];
+  markers?: Coord[];
+  scanRecords?: ScanRecord[];
+  onTileLeftClick?: (coord: Coord, tile: TileView) => void;
+  onTileRightClick?: (coord: Coord, tile: TileView) => void;
+}
+
+export default function HexBoard({
+  board,
+  selectedCoord = null,
+  highlightedCoords = [],
+  myFlags = [],
+  markers = [],
+  scanRecords = [],
+  onTileLeftClick,
+  onTileRightClick,
+}: HexBoardProps) {
+  const tiles: TileView[] =
+    board?.tiles && board.tiles.length > 0
+      ? board.tiles
+      : generateAllCoords().map((coord) => ({
+          coord,
+          is_core: coord.q === 0 && coord.r === 0,
+          immobile_turns: 0,
+          piece: null,
+        }));
+
+  const latestScanByCoord = new Map<string, ScanRecord>();
+  for (const record of scanRecords) {
+    latestScanByCoord.set(coordKey(record.result.center), record);
+  }
+
+  const handleContextMenu = (
+    e: MouseEvent<SVGGElement>,
+    coord: Coord,
+    tile: TileView,
+  ) => {
+    e.preventDefault();
+    onTileRightClick?.(coord, tile);
+  };
+
+  return (
+    <div
+      style={{
+        width: "100%",
+        maxWidth: "720px",
+        margin: "0 auto",
+        userSelect: "none",
+      }}
+    >
+      <svg
+        viewBox={getBoardViewBox(HEX_RADIUS)}
+        style={{ width: "100%", height: "auto", display: "block" }}
+        role="img"
+        aria-label="六角形ゲームボード（91タイル）"
+      >
+        {tiles.map((tile) => {
+          const center = axialToPixel(tile.coord, HEX_RADIUS);
+          const points = hexPolygonPoints(center, HEX_RADIUS);
+          const key = coordKey(tile.coord);
+
+          const isSelected = sameCoord(selectedCoord, tile.coord);
+          const isHighlighted = highlightedCoords.some((c) =>
+            sameCoord(c, tile.coord),
+          );
+          const hasFlag = myFlags.some((c) => sameCoord(c, tile.coord));
+          const hasMarker = markers.some((c) => sameCoord(c, tile.coord));
+          const scanRecord = latestScanByCoord.get(key);
+
+          let fillColor = "#1e293b";
+          if (tile.immobile_turns > 0) {
+            fillColor = "#475569";
+          } else if (tile.is_core) {
+            fillColor = "#7f1d1d";
+          }
+
+          let strokeColor = "#64748b";
+          let strokeWidth = 1.5;
+          if (isSelected) {
+            strokeColor = "#facc15";
+            strokeWidth = 3.2;
+          } else if (isHighlighted) {
+            strokeColor = "#38bdf8";
+            strokeWidth = 2.5;
+          } else if (tile.is_core) {
+            strokeColor = "#f87171";
+            strokeWidth = 2.2;
+          }
+
+          const pieceInfo = tile.piece ? PIECE_LABEL[tile.piece] : null;
+
+          return (
+            <g
+              key={key}
+              style={{ cursor: "pointer" }}
+              onClick={() => onTileLeftClick?.(tile.coord, tile)}
+              onContextMenu={(e) => handleContextMenu(e, tile.coord, tile)}
+            >
+              <polygon
+                points={points}
+                fill={fillColor}
+                stroke={strokeColor}
+                strokeWidth={strokeWidth}
+              />
+
+              {/* 核サーバー表示 */}
+              {tile.is_core && !pieceInfo && (
+                <text
+                  x={center.x}
+                  y={center.y + 4}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight="bold"
+                  fill="#fecaca"
+                >
+                  CORE
+                </text>
+              )}
+
+              {/* 不動タイル表示 */}
+              {tile.immobile_turns > 0 && (
+                <text
+                  x={center.x}
+                  y={center.y + 4}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight="bold"
+                  fill="#e2e8f0"
+                >
+                  不動({tile.immobile_turns})
+                </text>
+              )}
+
+              {/* 自分の駒表示 */}
+              {pieceInfo && (
+                <g transform={`translate(${center.x}, ${center.y})`}>
+                  <circle
+                    r={13}
+                    fill={pieceInfo.fill}
+                    stroke="#ffffff"
+                    strokeWidth={1.5}
+                  />
+                  <text
+                    y={4}
+                    textAnchor="middle"
+                    fontSize={pieceInfo.short.length > 1 ? "8.5" : "11"}
+                    fontWeight="bold"
+                    fill="#ffffff"
+                  >
+                    {pieceInfo.short}
+                  </text>
+                </g>
+              )}
+
+              {/* 探知結果の数字（右上） */}
+              {scanRecord && (
+                <g transform={`translate(${center.x + 13}, ${center.y - 13})`}>
+                  <circle
+                    r={8}
+                    fill="#0f172a"
+                    stroke="#38bdf8"
+                    strokeWidth={1.2}
+                  />
+                  <text
+                    y={3}
+                    textAnchor="middle"
+                    fontSize="9"
+                    fontWeight="bold"
+                    fill="#7dd3fc"
+                  >
+                    {scanRecord.result.count}
+                  </text>
+                </g>
+              )}
+
+              {/* フラッグ（左上・赤系） */}
+              {hasFlag && (
+                <text
+                  x={center.x - 16}
+                  y={center.y - 8}
+                  fontSize="11"
+                  fontWeight="bold"
+                  fill="#fb7185"
+                >
+                  ⚑
+                </text>
+              )}
+
+              {/* マーカー（左下・黄緑系） */}
+              {hasMarker && (
+                <text
+                  x={center.x - 16}
+                  y={center.y + 13}
+                  fontSize="11"
+                  fontWeight="bold"
+                  fill="#bef264"
+                >
+                  ●
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
