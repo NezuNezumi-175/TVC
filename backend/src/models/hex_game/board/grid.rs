@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::coord::{all_coords, Coord};
 use super::tile::Tile;
-use crate::models::hex_game::pieces::kind::Side;
+use crate::models::hex_game::pieces::kind::{PieceKind,Side};
 
 /// 六角形ボード全体（91タイル）
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -46,6 +46,19 @@ impl Board {
             .filter(|t| t.piece.is_some_and(|p| p.side() == side))
             .count()
     }
+
+        /// 指定した種類の駒の数
+    pub fn count_of(&self, kind: PieceKind) -> usize {
+        self.tiles.iter().filter(|t| t.piece == Some(kind)).count()
+    }
+
+    /// 全タイルの不動の残りターンを1減らす
+    pub fn tick_immobile(&mut self) {
+        for tile in &mut self.tiles {
+            tile.tick_immobile();
+        }
+    }
+
 }
 
 #[cfg(test)]
@@ -93,4 +106,24 @@ mod tests {
         assert_eq!(board.piece_count(Side::Attacker), 2);
         assert_eq!(board.piece_count(Side::Defender), 1);
     }
+
+        #[test]
+    fn counts_pieces_by_kind() {
+        let mut board = Board::new();
+        board.tile_mut(Coord::new(1, 0)).unwrap().place(PieceKind::Backup).unwrap();
+        board.tile_mut(Coord::new(-1, 0)).unwrap().place(PieceKind::Backup).unwrap();
+        assert_eq!(board.count_of(PieceKind::Backup), 2);
+        assert_eq!(board.count_of(PieceKind::Vpn), 0);
+    }
+
+    #[test]
+    fn tick_immobile_clears_all_tiles() {
+        let mut board = Board::new();
+        let tile = board.tile_mut(Coord::new(1, 0)).unwrap();
+        tile.place(PieceKind::Vpn).unwrap();
+        tile.destroy();
+        board.tick_immobile();
+        assert!(!board.tile(Coord::new(1, 0)).unwrap().is_immobile());
+    }
+
 }
