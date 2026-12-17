@@ -14,6 +14,7 @@ pub struct Tile {
     pub immobile_turns: u8,
     /// 中央の核サーバーのタイルか
     pub is_core: bool,
+    pub scan_immune: bool,
 }
 
 impl Tile {
@@ -23,6 +24,7 @@ impl Tile {
             piece: None,
             immobile_turns: 0,
             is_core: coord == Coord::CENTER,
+            scan_immune: false,
         }
     }
 
@@ -46,12 +48,14 @@ impl Tile {
             return Err("すでに駒があります".to_string());
         }
         self.piece = Some(kind);
+        self.scan_immune = kind ==PieceKind::Anonymous;
         Ok(())
     }
 
     /// 駒を壊して、不動タイルにする。壊した駒を返す
     pub fn destroy(&mut self) -> Option<PieceKind> {
         let destroyed = self.piece.take();
+        self.scan_immune = false;
         if destroyed.is_some() {
             self.immobile_turns = IMMOBILE_TURNS;
         }
@@ -111,4 +115,13 @@ mod tests {
         assert_eq!(t.destroy(), None);
         assert!(!t.is_immobile());
     }
+
+    #[test]
+fn anonymous_piece_is_scan_immune_until_destroyed() {
+    let mut t = tile();
+    t.place(PieceKind::Anonymous).unwrap();
+    assert!(t.scan_immune);
+    t.destroy();
+    assert!(!t.scan_immune);
+}
 }
