@@ -70,6 +70,15 @@ pub struct GameView {
     pub waiting_for_opponent: bool,
 }
 
+/// 両陣営に同じ内容を送ってよい、ルーム通知用の情報（盤面は含めない）
+#[derive(Clone, Debug, Serialize)]
+pub struct GameSummary {
+    pub phase: Phase,
+    pub turn: u32,
+    pub core_hits: u32,
+    pub winner: Option<Side>,
+}
+
 impl Game {
     pub fn new() -> Self {
         Self {
@@ -248,6 +257,15 @@ impl Game {
             waiting_for_opponent: *self.confirmed.get(side) && !*self.confirmed.get(opposite(side)),
         }
     }
+
+        pub fn summary(&self) -> GameSummary {
+        GameSummary {
+            phase: self.phase,
+            turn: self.turn,
+            core_hits: self.core_hits,
+            winner: self.winner,
+        }
+    }
 }
 
 fn opposite(side: Side) -> Side {
@@ -409,5 +427,14 @@ mod tests {
         assert_eq!(piece_at(&defender, 1, 0), Some(PieceKind::Backup));
         assert_eq!(attacker.my_flags.len(), 1);
         assert!(defender.my_flags.is_empty());
+    }
+
+        #[test]
+    fn summary_contains_no_board_information() {
+        let game = game_in_planning();
+        let json = serde_json::to_string(&game.summary()).unwrap();
+        assert!(!json.contains("Backup"));
+        assert!(!json.contains("Distributed"));
+        assert!(!json.contains("tiles"));
     }
 }

@@ -9,3 +9,4 @@ pub mod protocol;
 pub mod scan;
 pub mod victory;
 pub mod view;
+pub mod random;
