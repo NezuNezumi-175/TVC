@@ -1,7 +1,10 @@
 use serde::Serialize;
 use tokio::sync::broadcast;
 
-use crate::models::game::{Game, GamePublicView, PlayerRole};
+use crate::models::hex_game::{
+    game::{Game, GameSummary},
+    pieces::kind::Side,
+};
 
 // ==========================================
 // 部屋データ
@@ -41,7 +44,7 @@ pub struct RoomView {
     pub started: bool,
     pub host_rematch_ready: bool,
     pub guest_rematch_ready: bool,
-    pub game: Option<GamePublicView>,
+    pub game: Option<GameSummary>,
 }
 
 // ==========================================
@@ -100,20 +103,19 @@ impl Room {
             started: self.started,
             host_rematch_ready: self.host_rematch_ready,
             guest_rematch_ready: self.guest_rematch_ready,
-            game: self.game.as_ref().map(Game::public_view),
+            game: self.game.as_ref().map(Game::summary),
         }
     }
 
-    pub fn role_for_token(&self, token: &str) -> Option<PlayerRole> {
+    pub fn role_for_token(&self, token: &str) -> Option<Side> {
         if self.host_token == token {
-            Some(PlayerRole::Attacker)
+            Some(Side::Attacker)
         } else if self.guest_token.as_deref() == Some(token) {
-            Some(PlayerRole::Defender)
+            Some(Side::Defender)
         } else {
             None
         }
     }
-
     // ======================================
     // WebSocket通知
     // ======================================

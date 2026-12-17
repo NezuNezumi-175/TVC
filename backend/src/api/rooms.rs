@@ -14,11 +14,12 @@ use crate::{
     database::persistence::{lock_room, persist_room, refresh_room},
     error::{ApiError, api_error},
     logging,
-    models::game::Game,
-    models::room::{Room, RoomView},
+    models::{
+        hex_game::{game::Game, pieces::kind::Side},
+        room::{Room, RoomView},
+    },
     state::AppState,
 };
-
 // ==========================================
 // APIレスポンス
 // ==========================================
@@ -222,14 +223,14 @@ pub async fn set_rematch_ready(
     if !room
         .game
         .as_ref()
-        .is_some_and(|game| game.public_view().winner.is_some())
+        .is_some_and(|game| game.summary().winner.is_some())
     {
         return Err(api_error(StatusCode::CONFLICT, "Game has not ended"));
     }
 
     match role {
-        crate::models::game::PlayerRole::Attacker => room.host_rematch_ready = request.ready,
-        crate::models::game::PlayerRole::Defender => room.guest_rematch_ready = request.ready,
+        crate::models::hex_game::pieces::kind::Side::Attacker => room.host_rematch_ready = request.ready,
+        crate::models::hex_game::pieces::kind::Side::Defender=> room.guest_rematch_ready = request.ready,
     }
 
     let mut rematch_started = false;
@@ -323,7 +324,7 @@ pub async fn get_room(
         started,
         host_rematch_ready,
         guest_rematch_ready,
-        game: game.map(|state| state.0.public_view()),
+        game: game.map(|state| state.0.summary()),
     };
 
     Ok(Json(view))

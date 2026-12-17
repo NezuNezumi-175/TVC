@@ -3,7 +3,7 @@ use tokio::sync::{OwnedSemaphorePermit, oneshot};
 
 use crate::{
     logging,
-    models::{game::Game, room::Room},
+    models::{hex_game::game::Game, room::Room},
     state::AppState,
 };
 
