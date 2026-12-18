@@ -56,7 +56,7 @@ pub async fn restore_rooms(state: &AppState) -> Result<usize, sqlx::Error> {
             bool,
             bool,
             bool,
-            Option<Json<Game>>,
+            Option<Json<serde_json::Value>>,
         ),
     >(
         "SELECT room_id, host_token, guest_token, host_ready, guest_ready, started, \
@@ -78,6 +78,24 @@ pub async fn restore_rooms(state: &AppState) -> Result<usize, sqlx::Error> {
         game_state,
     ) in records.iter().cloned()
     {
+        let game = game_state.and_then(|state| match serde_json::from_value::<Game>(state.0) {
+            Ok(game) => Some(game),
+            Err(error) => {
+                eprintln!("Discarding incompatible saved game for room {room_id}: {error}");
+                None
+            }
+        });
+        let (started, host_ready, guest_ready) = if started && game.is_none() {
+            sqlx::query(
+                "UPDATE rooms SET game_state = NULL, started = FALSE, host_ready = FALSE, guest_ready = FALSE WHERE room_id = $1",
+            )
+            .bind(&room_id)
+            .execute(&state.db)
+            .await?;
+            (false, false, false)
+        } else {
+            (started, host_ready, guest_ready)
+        };
         rooms.insert(
             room_id.clone(),
             Room::restore(
@@ -89,7 +107,7 @@ pub async fn restore_rooms(state: &AppState) -> Result<usize, sqlx::Error> {
                 started,
                 host_rematch_ready,
                 guest_rematch_ready,
-                game_state.map(|state| state.0),
+                game,
             ),
         );
     }
@@ -142,7 +160,7 @@ pub async fn refresh_room(
             bool,
             bool,
             bool,
-            Option<Json<Game>>,
+            Option<Json<serde_json::Value>>,
         ),
     >(
         "SELECT room_id, host_token, guest_token, host_ready, guest_ready, started, \
@@ -169,6 +187,25 @@ pub async fn refresh_room(
         return Ok(false);
     };
 
+    let game = game_state.and_then(|state| match serde_json::from_value::<Game>(state.0) {
+        Ok(game) => Some(game),
+        Err(error) => {
+            eprintln!("Discarding incompatible saved game for room {room_id}: {error}");
+            None
+        }
+    });
+    let (started, host_ready, guest_ready) = if started && game.is_none() {
+        sqlx::query(
+            "UPDATE rooms SET game_state = NULL, started = FALSE, host_ready = FALSE, guest_ready = FALSE WHERE room_id = $1",
+        )
+        .bind(&room_id)
+        .execute(&state.db)
+        .await?;
+        (false, false, false)
+    } else {
+        (started, host_ready, guest_ready)
+    };
+
     let snapshot = Room::restore(
         room_id.clone(),
         host_token,
@@ -178,7 +215,7 @@ pub async fn refresh_room(
         started,
         host_rematch_ready,
         guest_rematch_ready,
-        game_state.map(|state| state.0),
+        game,
     );
     if let Some(room) = rooms.get_mut(&room_id) {
         room.replace_snapshot(snapshot);

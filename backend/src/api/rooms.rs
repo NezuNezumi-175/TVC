@@ -15,7 +15,7 @@ use crate::{
     error::{ApiError, api_error},
     logging,
     models::{
-        hex_game::{game::Game, pieces::kind::Side},
+        hex_game::game::Game,
         room::{Room, RoomView},
     },
     state::AppState,
