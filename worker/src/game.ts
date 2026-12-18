@@ -1,0 +1,127 @@
+export type Side = "Attacker" | "Defender"
+export type PieceKind = "Distributed" | "Anonymous" | "Attack" | "Vpn" | "Secure" | "AntiVirus" | "Backup"
+export type Coord = { q: number; r: number }
+type Tile = { coord: Coord; piece: PieceKind | null; immobile_turns: number; is_core: boolean; scan_immune: boolean }
+type ScanResult = { center: Coord; count: number }
+type ScanRecord = { turn: number; result: ScanResult }
+export type Game = {
+  board: { tiles: Tile[] }; flags: { attacker: Coord[]; defender: Coord[] }
+  scan_budget: { attacker: number; defender: number }
+  phase: "AttackerStart" | "BackupPlacement" | "InitialScan" | "Planning" | "Finished"
+  turn: number; core_hits: number; winner: Side | null
+  confirmed: { attacker: boolean; defender: boolean }
+  placed_this_turn: { attacker: number; defender: number }
+  scan_records: { attacker: ScanRecord[]; defender: ScanRecord[] }
+}
+
+const dirs = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]] as const
+const key = (c: Coord) => `${c.q},${c.r}`
+const dist = (c: Coord) => (Math.abs(c.q) + Math.abs(c.r) + Math.abs(c.q + c.r)) / 2
+const coords: Coord[] = []
+for (let q=-5;q<=5;q++) for(let r=Math.max(-5,-q-5);r<=Math.min(5,-q+5);r++) coords.push({q,r})
+const neighbors = (c: Coord) => dirs.map(([q,r])=>({q:c.q+q,r:c.r+r})).filter(c=>dist(c)<=5)
+const sideOf = (p: PieceKind): Side => ["Distributed","Anonymous","Attack"].includes(p) ? "Attacker" : "Defender"
+function randomIndex(limit: number): number {
+  const range = 0x1_0000_0000
+  const ceiling = Math.floor(range / limit) * limit
+  const value = new Uint32Array(1)
+  do { crypto.getRandomValues(value) } while (value[0] >= ceiling)
+  return value[0] % limit
+}
+const indexOf = (g: Game,c: Coord) => g.board.tiles.findIndex(t=>key(t.coord)===key(c))
+const tileOf = (g: Game,c: Coord) => g.board.tiles[indexOf(g,c)]
+const ensure: (ok: unknown, message: string) => asserts ok = (ok, message) => { if(!ok) throw new Error(message) }
+
+export function newGame(): Game {
+  return { board:{tiles:coords.map(c=>({coord:{...c},piece:null,immobile_turns:0,is_core:c.q===0&&c.r===0,scan_immune:false}))},
+    flags:{attacker:[],defender:[]},scan_budget:{attacker:3,defender:3},phase:"AttackerStart",turn:1,core_hits:0,winner:null,
+    confirmed:{attacker:false,defender:false},placed_this_turn:{attacker:0,defender:0},scan_records:{attacker:[],defender:[]} }
+}
+
+function place(g: Game,c:Coord,p:PieceKind) {
+  const t=tileOf(g,c); ensure(t,"そのタイルは盤面にありません")
+  ensure(!t.is_core,"核サーバーのタイルには置けません")
+  ensure(t.immobile_turns===0,"不動タイルには置けません")
+  ensure(!t.piece,"そこには置けません")
+  t.piece=p;t.scan_immune=p==="Anonymous"
+}
+function scan(g:Game,who:Side,c:Coord):ScanResult {
+  ensure(dist(c)<=5,"そのタイルは盤面にありません")
+  let count=0
+  for(const n of neighbors(c)) { const t=tileOf(g,n);if(!t?.piece)continue
+    if(who==="Defender"&&t.scan_immune){t.scan_immune=false;continue} count++ }
+  return {center:c,count}
+}
+export function gameView(g:Game,side:Side) {
+  return {board:{tiles:g.board.tiles.map(t=>({coord:t.coord,is_core:t.is_core,immobile_turns:t.immobile_turns,piece:t.piece&&sideOf(t.piece)===side?t.piece:null}))},
+    phase:g.phase,turn:g.turn,core_hits:g.core_hits,winner:g.winner,my_flags:g.flags[side.toLowerCase() as "attacker"|"defender"],
+    my_scans_remaining:g.scan_budget[side.toLowerCase() as "attacker"|"defender"],my_scan_records:g.scan_records[side.toLowerCase() as "attacker"|"defender"],
+    my_attack_count:g.board.tiles.filter(t=>t.piece===(side==="Attacker"?"Attack":"AntiVirus")).length,
+    my_placements_left:Math.max(0,3-g.placed_this_turn[side.toLowerCase() as "attacker"|"defender"]),
+    waiting_for_opponent:g.confirmed[side.toLowerCase() as "attacker"|"defender"]&&!g.confirmed[side==="Attacker"?"defender":"attacker"]}
+}
+export function gameSummary(g:Game) { return {phase:g.phase,turn:g.turn,core_hits:g.core_hits,winner:g.winner} }
+function endTurn(g:Game) {
+  for(const t of g.board.tiles)t.immobile_turns=Math.max(0,t.immobile_turns-1)
+  const attackCounts:Record<Side,number>={Attacker:g.board.tiles.filter(t=>t.piece==="Attack").length,Defender:g.board.tiles.filter(t=>t.piece==="AntiVirus").length}
+  const hits:{side:Side;c:Coord}[]=[]
+  for(const side of ["Attacker","Defender"] as Side[]) for(let i=0;i<attackCounts[side];i++) {
+    const flags=g.flags[side.toLowerCase() as "attacker"|"defender"]
+    if(flags.length) hits.push({side,c:flags[randomIndex(flags.length)]})
+  }
+  const coreOpen=!g.board.tiles.some(t=>t.piece==="Backup"), destroy=new Set<string>()
+  for(const h of hits){const t=tileOf(g,h.c);if(!t)continue
+    if(t.is_core){if(h.side==="Attacker"&&coreOpen)g.core_hits++;continue}
+    if(t.piece&&sideOf(t.piece)!==h.side)destroy.add(key(h.c))
+  }
+  for(const k of destroy){const t=g.board.tiles.find(t=>key(t.coord)===k)!;if(t.piece){t.piece=null;t.scan_immune=false;t.immobile_turns=1}}
+  if(g.turn%3===0) for(const t of g.board.tiles.filter(t=>t.piece==="Secure"))
+    g.scan_records.defender.push({turn:g.turn,result:scan(g,"Defender",t.coord)})
+  if(g.core_hits>=3){g.winner="Attacker";g.phase="Finished"}
+  else if(g.turn>=15){g.winner="Defender";g.phase="Finished"}
+  else {g.turn++;g.placed_this_turn={attacker:0,defender:0}}
+}
+
+export function applyGameMessage(g:Game,side:Side,message:Record<string,unknown>) {
+  const c=message.coord as Coord
+  const me=side.toLowerCase() as "attacker"|"defender"
+  const requirePhase=(phase:Game["phase"])=>ensure(g.phase===phase,"今はその操作ができる場面ではありません")
+  const active=(phase:Game["phase"])=>{requirePhase(phase);ensure(!g.confirmed[me],"すでに確定しています")}
+  switch(message.type){
+    case "start_attacker": requirePhase("AttackerStart");ensure(side==="Attacker","攻撃側だけが行えます");ensure(dist(c)===5,"最初の駒は外周タイルに置いてください");place(g,c,"Distributed");g.phase="BackupPlacement";break
+    case "place_backup": requirePhase("BackupPlacement");ensure(side==="Defender","防衛側だけが行えます");ensure(dist(c)<5,"バックアップ駒は外周タイルには置けません");ensure(g.board.tiles.filter(t=>t.piece==="Backup").length<3,"バックアップ駒はすでに3個すべて置いてあります");place(g,c,"Backup");if(g.board.tiles.filter(t=>t.piece==="Backup").length>=3)g.phase="InitialScan";break
+    case "scan": active("InitialScan");ensure(g.scan_budget[me]>0,"探知の回数を使い切りました");g.scan_records[me].push({turn:0,result:scan(g,side,c)});g.scan_budget[me]--;break
+    case "place": {
+      active("Planning");const kind=message.kind as PieceKind
+      ensure(["Distributed","Anonymous","Attack","Vpn","Secure","AntiVirus","Backup"].includes(kind),"駒の種類が正しくありません")
+      ensure(sideOf(kind)===side,"相手陣営の駒は置けません");ensure(kind!=="Backup","バックアップ駒は配置時間にしか置けません")
+      ensure(g.placed_this_turn[me]<3,"1ターンに置ける駒は3個までです")
+      ensure(neighbors(c).some(n=>tileOf(g,n)?.piece&&sideOf(tileOf(g,n)!.piece!)===side),"自分の陣営の駒の隣にしか置けません")
+      place(g,c,kind);g.placed_this_turn[me]++;break
+    }
+    case "transform": active("Planning");ensure(side==="Attacker","匿名駒を持っているのは攻撃側だけです");{
+      const t=tileOf(g,c);ensure(t,"そのタイルは盤面にありません");ensure(t.piece==="Anonymous","匿名駒ではありません");t.piece="Distributed";t.scan_immune=false}break
+    case "toggle_flag": active("Planning");ensure(dist(c)<=5,"そのタイルは盤面にありません");{
+      const flags=g.flags[me],i=flags.findIndex(f=>key(f)===key(c));if(i>=0)flags.splice(i,1);else flags.push(c)}break
+    case "confirm":
+      ensure(g.phase==="InitialScan"||g.phase==="Planning","今は確定する場面ではありません");ensure(!g.confirmed[me],"すでに確定しています");g.confirmed[me]=true
+      if(g.confirmed.attacker&&g.confirmed.defender){g.confirmed={attacker:false,defender:false};if(g.phase==="InitialScan")g.phase="Planning";else endTurn(g)}break
+    default: throw new Error("メッセージ形式が正しくありません")
+  }
+  return gameView(g,side)
+}
+
+export function parseGame(raw: unknown): Game {
+  const g=raw as Game
+  ensure(g&&Array.isArray(g.board?.tiles)&&g.board.tiles.length===91,"保存されたゲーム状態が不正です")
+  ensure(["AttackerStart","BackupPlacement","InitialScan","Planning","Finished"].includes(g.phase),"保存されたゲーム状態が不正です")
+  const found = new Set<string>()
+  for (const tile of g.board.tiles) {
+    ensure(tile&&tile.coord&&Number.isInteger(tile.coord.q)&&Number.isInteger(tile.coord.r),"保存されたゲーム状態が不正です")
+    ensure(dist(tile.coord)<=5&&!found.has(key(tile.coord)),"保存されたゲーム状態が不正です")
+    found.add(key(tile.coord))
+    ensure(tile.piece===null||["Distributed","Anonymous","Attack","Vpn","Secure","AntiVirus","Backup"].includes(tile.piece),"保存されたゲーム状態が不正です")
+  }
+  ensure(found.size===coords.length&&coords.every(c=>found.has(key(c))),"保存されたゲーム状態が不正です")
+  return g
+}

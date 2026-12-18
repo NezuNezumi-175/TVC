@@ -1,6 +1,6 @@
 # TVC
 
-`Cracker vs Company` のWebゲームです。React / TypeScript製のフロントエンド、Rust（Axum）製のバックエンド、PostgreSQLで構成されています。
+`Cracker vs Company` のWebゲームです。公開構成はReact / TypeScriptのフロントエンド、Cloudflare Worker API、ルーム単位のDurable Objects、D1です。`backend/` には旧Rust/Axumサーバーを残しており、ローカル開発とPostgreSQLからの一回限りの移行に使えます。
 
 ## フォルダ構成
 
@@ -13,35 +13,40 @@ TVC/
 │       ├── pages/     # 画面ごとのコンポーネントとCSS
 │       ├── services/  # API・WebSocket処理
 │       └── styles/    # 共通CSS
-├── backend/           # Axum + SQLx
+├── worker/             # Cloudflare Worker API、ゲームエンジン、Durable Object
+├── backend/            # 旧Axum + SQLx（ローカル用・データ移行用）
 │   └── src/
 │       ├── api/       # HTTPハンドラー
 │       ├── database/  # PostgreSQL接続
 │       └── models/    # ドメインモデル（game/cards/は属性・カタログ・効果・デッキ定義に分割）
-└── database/          # SQLスキーマ
+└── database/           # PostgreSQL旧スキーマとD1 migrations
 ```
 
 生成物の `frontend/node_modules/`、`frontend/dist/`、`backend/target/` はGitの管理対象外です。
 
-## ゲームMVPの暫定ルール
-
-部屋のホストが攻撃側、参加者が防御側です。ゲーム開始後、攻撃側は第三リング外周の6つの中点から開始位置を選びます。盤面は中央の核拠点、各リングの6頂点、第三リングの6中点で構成し、隣り合う頂点と各リングの対応する頂点を道で結びます。
-
-未指定だったカード値・構成には、MVP用の暫定値を設定しています。各デッキは50枚で、攻撃側は占領25枚・攻撃25枚、企業側は配置25枚・攻撃25枚です。攻撃側にはゼロデイ攻撃、ランサムウェア、ウイルス、DDoS、F5アタック、ワーム、トロイの木馬、プロンプトインジェクション、EMOT、XSS、スパイウェアを追加しています。配置カードの具体例は「VPN機器」です。攻撃カードの基本ダメージは1、配置の耐久値は3、核拠点は5、攻撃側の共有耐久値は20です。攻撃側は開始地点から隣接する空きマスを占領し、占領地を残したまま領地を広げます。占領地に隣接する配置または核拠点へ攻撃できます。企業側の攻撃は占領済みマスを指定して攻撃側の共有耐久値にダメージを与え、核拠点は攻撃対象にできません。カードは種類、名称、4属性、効果識別子と表示文、威力を持ちます。属性値は0・1・2の耐性倍率です。カードの追加・削除は `backend/src/models/game/cards/decks.rs`、カード名称や種類は `catalog.rs`、属性は `attributes.rs`、効果の実行関数は `effects.rs` で管理します。手番中に選んだカードに応じて、占領・攻撃・配置が可能なマスを盤面上に強調表示します。
-
-両陣営がそれぞれ最大3枚の行動を選択・確定してから、攻撃1、防御1、攻撃2、防御2、攻撃3、防御3の順で解決します。未選択枠はパスとして進み、各ラウンドの解決後に両陣営の手札を6枚まで補充します。山札が空になると捨て札を戻してシャッフルします。占領地や配置物のカード名・効果・耐久は盤面データとして管理し、マスにカーソルを合わせると確認できます。防御側の奪還カードは攻撃側の占領地を空きマスに戻します。部屋とゲーム状態はPostgreSQLを正本として各操作後に保存します。メモリにはWebSocket配信のためのローカルキャッシュを持ち、PostgreSQLの通知で複数バックエンド間の更新を同期します。
-
-各カードは `backend/src/models/game/cards/decks/attacker/` または `defender/` に1枚ずつRustファイルで定義し、各陣営の採用枚数は `backend/src/models/game/cards/decks.rs` にまとめます。共通のカード名・種類は `catalog.rs`、属性の型は `attributes.rs`、効果の関数は `effects.rs` に置きます。防御デッキには配置、ファイアウォール、奪還、攻撃カードを合計50枚収録しています。ファイアウォールは攻撃側の占領地と隣接する未占領マスの間に設置し、その辺を越える占領・攻撃を遮断します。攻撃側は攻撃カードでファイアウォールを攻撃でき、耐久値が0になると除去されます。
-
 ## 必要環境
 
-- Node.js（npm）
-- Rust（`rustc`、`cargo`）
-- PostgreSQL(ver19)
+- Node.js（npm）: Workersのローカル実行とデプロイに必要
+- Cloudflareアカウント（D1データベースとWorkersを使う場合）
+- Rust、PostgreSQL、`psql`: 旧バックエンドをローカル起動する場合、または既存DBをD1へ移行する場合のみ
 
-Windowsでは、Rustは `rustup`、PostgreSQLは `psql` を実行できる状態にしてください。
+Windowsでは、データ移行を行う場合にPostgreSQLの `psql` を実行できる状態にしてください。
 
-## 初回セットアップ
+## Cloudflare版の初回セットアップ
+
+Cloudflare D1を作成し、表示されたIDを `wrangler.toml` の `database_id` に設定した後、次を実行します。
+
+```powershell
+npm ci
+npm run db:remote
+npm run dev:worker
+```
+
+開発サーバーは `http://127.0.0.1:8787` でフロントエンドとAPIを配信します。Workerの型チェックとフロントエンドビルドは `npm run check` で行えます。
+
+## 旧Rust版をローカル起動する場合
+
+以下はPostgreSQL/Axum構成をローカルで動かすための手順です。公開先の構成ではありません。
 
 リポジトリのルートで作業します。
 
@@ -92,7 +97,7 @@ cargo build
 cd ..
 ```
 
-## 開発サーバーの起動
+## 旧Rust版の開発サーバーの起動
 
 バックエンドとフロントエンドは別のターミナルで起動します。
 
@@ -119,6 +124,40 @@ npm run dev
 - Viteはポートを固定しているため、`5173`が使用中なら起動エラーになります。
 
 フロントエンドの公開ビルドでは、ビルド時に接続先を設定します。`VITE_API_BASE_URL` はHTTP APIのURL、`VITE_WEBSOCKET_BASE_URL` はWebSocketのURL（公開環境では `wss://`）です。未設定の場合はローカル開発用URLを使います。バックエンドはクラウドの `PORT` 環境変数を読み、`0.0.0.0` で待ち受けます。
+
+## Cloudflare Workers + Durable Objects + D1
+
+公開構成はWorker（HTTP APIと静的フロントエンド）、ルーム単位のDurable Object（操作の直列化とWebSocket通知）、D1（ルームとゲーム状態の永続化）です。Rust版と同じAPIパス、JSONフィールド、ゲーム処理を `worker/src/` に実装しています。
+
+設定はリポジトリルートの `wrangler.toml`、D1 schemaは `database/migrations/0001_rooms.sql` にあります。CloudflareアカウントでD1を作り、作成時に表示されたIDを設定します:
+
+```powershell
+npm ci
+npx wrangler d1 create cracker-vs-company
+```
+
+作成結果の `database_id` を `wrangler.toml` に反映し、本番スキーマを作成します。
+
+```powershell
+npm run db:remote
+```
+
+既存のPostgreSQL部屋を引き継ぐ場合は、`backend/.env` の `DATABASE_URL` が有効で、`psql` とCloudflareのWrangler認証が利用できる状態で次を実行します。既存のD1 room IDは上書きせず、重複をスキップします。
+
+```powershell
+npm run migrate:postgres
+```
+
+ローカル開発とデプロイ:
+
+```powershell
+npm run db:local
+npm run dev:worker
+npm run check
+npm run deploy
+```
+
+`npm run deploy` はフロントエンドをビルドしてからWorkerをデプロイします。PostgreSQLはローカル旧版と一回限りのデータ移行でのみ使用します。
 
 ## コマンド一覧
 

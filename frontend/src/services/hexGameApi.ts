@@ -5,8 +5,11 @@ import type {
   RoomSessionResponse,
 } from "../types/hexGame";
 
+const DEFAULT_API_BASE_URL = import.meta.env.DEV
+  ? "http://127.0.0.1:3000"
+  : window.location.origin;
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:3000"
+  import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
 ).replace(/\/+$/, "");
 
 const WEBSOCKET_BASE_URL = (
