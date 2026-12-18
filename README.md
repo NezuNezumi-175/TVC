@@ -1,253 +1,139 @@
 # TVC
 
-`Cracker vs Company` のWebゲームです。公開構成はReact / TypeScriptのフロントエンド、Cloudflare Worker API、ルーム単位のDurable Objects、D1です。`backend/` には旧Rust/Axumサーバーを残しており、ローカル開発とPostgreSQLからの一回限りの移行に使えます。
+`Cracker vs Company` は2人対戦のWebゲームです。公開版はReact / TypeScriptのフロントエンドとCloudflare Workersで動きます。WorkerがHTTP APIと静的ファイルを配信し、Durable Objectsがルームごとの更新とWebSocket通知を扱い、D1がルームとゲーム状態を保存します。
 
-## フォルダ構成
+## チームメンバー向けローカルテスト
 
-```text
-TVC/
-├── frontend/          # React + TypeScript + Vite
-│   └── src/
-│       ├── assets/    # 画像などの静的リソース
-│       ├── features/  # 機能単位のUI（game-board/）
-│       ├── pages/     # 画面ごとのコンポーネントとCSS
-│       ├── services/  # API・WebSocket処理
-│       └── styles/    # 共通CSS
-├── worker/             # Cloudflare Worker API、ゲームエンジン、Durable Object
-├── backend/            # 旧Axum + SQLx（ローカル用・データ移行用）
-│   └── src/
-│       ├── api/       # HTTPハンドラー
-│       ├── database/  # PostgreSQL接続
-│       └── models/    # ドメインモデル（game/cards/は属性・カタログ・効果・デッキ定義に分割）
-└── database/           # PostgreSQL旧スキーマとD1 migrations
-```
+Cloudflareアカウント、Rust、PostgreSQLは不要です。WranglerがローカルのWorker、D1、Durable Objectsを起動します。ローカルD1はSQLiteで動き、データは各自のPCに保存されます。Cloudflareの本番環境には接続しません。[D1のローカル開発](https://developers.cloudflare.com/d1/best-practices/local-development/)と[Wrangler開発サーバー](https://developers.cloudflare.com/workers/wrangler/commands/workers/)を参照してください。
 
-生成物の `frontend/node_modules/`、`frontend/dist/`、`backend/target/` はGitの管理対象外です。
+### 必要なもの
 
-## 必要環境
+- Git
+- Node.js 22以上とnpm
 
-- Node.js（npm）: Workersのローカル実行とデプロイに必要
-- Cloudflareアカウント（D1データベースとWorkersを使う場合）
-- Rust、PostgreSQL、`psql`: 旧バックエンドをローカル起動する場合、または既存DBをD1へ移行する場合のみ
+### 起動
 
-Windowsでは、データ移行を行う場合にPostgreSQLの `psql` を実行できる状態にしてください。
-
-## Cloudflare版の初回セットアップ
-
-Cloudflare D1を作成し、表示されたIDを `wrangler.toml` の `database_id` に設定した後、次を実行します。
+リポジトリのルートで実行します。
 
 ```powershell
 npm ci
-npm run db:remote
+npm --prefix frontend ci
+npm run db:local
 npm run dev:worker
 ```
 
-開発サーバーは `http://127.0.0.1:8787` でフロントエンドとAPIを配信します。Workerの型チェックとフロントエンドビルドは `npm run check` で行えます。
+ブラウザーで <http://127.0.0.1:8787> を開きます。`dev:worker` はフロントエンドをビルドしてからWorkerを起動します。終了するときはターミナルで `Ctrl+C` を押します。
 
-## 旧Rust版をローカル起動する場合
+### 2人で試す
 
-以下はPostgreSQL/Axum構成をローカルで動かすための手順です。公開先の構成ではありません。
+1台のPCで試す場合は、1つ目のブラウザーで部屋を作り、別のブラウザーまたはプライベートウィンドウで同じURLを開いて参加します。
 
-リポジトリのルートで作業します。
+同じネットワークの別PCから参加する場合は、ホストPCで次を実行します。
 
-### 1. PostgreSQLのデータベースを作成
+```powershell
+npm run dev:worker -- --ip 0.0.0.0
+```
 
-PostgreSQLに接続できるユーザーで実行します。
+ホストPCで `ipconfig` を実行してIPv4アドレスを確認し、他のメンバーは `http://<ホストPCのIPv4アドレス>:8787` を開きます。必要に応じてホストPCのファイアウォールでポート8787へのローカルネットワーク接続を許可してください。各メンバーがそれぞれ自分のPCで起動した場合、ローカルDBは別々なので同じ部屋には接続できません。
+
+### フロントエンドを編集しながら試す
+
+画面の変更をすぐ反映したい場合は、2つのターミナルを使います。最初にWorker用の静的ファイルを作り、Workerを起動します。
+
+```powershell
+npm run db:local
+npm run build
+npx wrangler dev
+```
+
+別のターミナルでViteを起動します。
+
+```powershell
+npm run dev:frontend
+```
+
+<http://127.0.0.1:5173> を開きます。Viteは画面をホットリロードし、APIとWebSocketはWorker（ポート8787）へ接続します。Workerやゲーム処理の変更はWranglerが再読み込みします。
+
+ローカルD1とDurable Objectsのデータは `.wrangler/` に保存されます。このフォルダーはGit管理外です。ローカルデータを初期化する場合は、サーバーを停止してから `.wrangler/state/` を削除し、`npm run db:local` を再実行します。
+
+## Cloudflareへデプロイする場合
+
+Cloudflareアカウントが必要なのは、D1の作成、リモートmigration、デプロイを行う担当者だけです。デプロイ済みURLをブラウザーで試すメンバーはCloudflareアカウントを必要としません。
+
+担当者はCloudflareにログインし、D1データベースを作成します。
+
+```powershell
+npm ci
+npm --prefix frontend ci
+npx wrangler login
+npx wrangler d1 create cracker-vs-company
+```
+
+作成結果の `database_id` を `wrangler.toml` の `d1_databases` に設定し、スキーマを適用してデプロイします。
+
+```powershell
+npm run db:remote
+npm run deploy
+```
+
+`npm run deploy` はフロントエンドをビルドしてからWorkerをデプロイします。公開環境のURLはWranglerの出力で確認できます。
+
+## PostgreSQLから既存ルームを移す場合
+
+新しいローカルテスト環境には不要です。既存データの移行担当者は、PostgreSQLの接続先を `backend/.env` の `DATABASE_URL` に設定し、Cloudflareへログインした状態で、本番D1にスキーマを適用してから取り込みます。
+
+```powershell
+npm run db:remote
+npm run migrate:postgres
+```
+
+取り込み処理は既存のD1ルームIDを上書きせず、重複分をスキップします。移行前にPostgreSQLのバックアップを作成してください。
+
+## 旧Rustサーバーをローカルで使う場合
+
+通常のローカルテストでは上記のWorker構成を使ってください。旧サーバーを確認する場合のみ、Rust toolchainとPostgreSQLを用意し、`backend/.env` に接続先を設定します。PostgreSQLには `database/create_rooms.sql` を適用してください。
+
+まだDBがない場合は、PostgreSQLに接続できるユーザーで作成します。
 
 ```powershell
 psql -U postgres -c "CREATE DATABASE tvc;"
 psql -U postgres -d tvc -f "database/create_rooms.sql"
+Copy-Item backend/.example.env backend/.env
 ```
 
-既存DBを更新するときも同じSQLを適用してからバックエンドを再起動してください。旧版で進行中だった対戦はゲーム状態がDBに存在しないため、SQL適用時にロビーへ戻ります。旧版の盤面・手札を復元することはできません。
+`backend/.env` の `DATABASE_URL` を使うDBの接続先に変更してください。
 
-データベース名を変更する場合は、次の環境変数と合わせて変更してください。
-
-### 2. バックエンドの環境変数を設定
-
-```powershell
-Copy-Item "backend/.example.env" "backend/.env"
-```
-
-`backend/.env` を編集し、PostgreSQLの接続情報を設定します。
-
-```env
-DATABASE_URL=postgres://postgres:YOUR_PASSWORD@localhost:5432/tvc
-```
-
-- `YOUR_PASSWORD`: PostgreSQLのパスワード
-- `5432`: PostgreSQLのポート番号
-- `tvc`: データベース名
-
-`backend/.env` は認証情報を含むためコミットしないでください。
-
-### 3. フロントエンドの依存関係をインストール
-
-```powershell
-cd frontend
-npm ci
-cd ..
-```
-
-### 4. バックエンドの依存関係をビルド
-
-```powershell
-cd backend
-cargo build
-cd ..
-```
-
-## 旧Rust版の開発サーバーの起動
-
-バックエンドとフロントエンドは別のターミナルで起動します。
-
-### バックエンド
+バックエンドのターミナル:
 
 ```powershell
 cd backend
 cargo run
 ```
 
-- アドレス: `http://127.0.0.1:3000`（`PORT` 未設定時）
-- API: `http://127.0.0.1:3000/api/rooms`
-- WebSocket: `ws://127.0.0.1:3000/api/rooms/{room_id}/ws`
-- ターミナルにはHTTPの更新要求と、部屋作成・参加・ゲーム開始・手番確定・解決などのイベント、DB保存状態が出力されます。トークンや手札の内容は記録しません。
-
-### フロントエンド
+フロントエンドの別ターミナルでは、API接続先を旧Rustサーバーにして起動します。
 
 ```powershell
+$env:VITE_API_BASE_URL = "http://127.0.0.1:3000"
 cd frontend
+npm ci
 npm run dev
 ```
 
-- アドレス: `http://127.0.0.1:5173`
-- Viteはポートを固定しているため、`5173`が使用中なら起動エラーになります。
-
-フロントエンドの公開ビルドでは、ビルド時に接続先を設定します。`VITE_API_BASE_URL` はHTTP APIのURL、`VITE_WEBSOCKET_BASE_URL` はWebSocketのURL（公開環境では `wss://`）です。未設定の場合はローカル開発用URLを使います。バックエンドはクラウドの `PORT` 環境変数を読み、`0.0.0.0` で待ち受けます。
-
-## Cloudflare Workers + Durable Objects + D1
-
-公開構成はWorker（HTTP APIと静的フロントエンド）、ルーム単位のDurable Object（操作の直列化とWebSocket通知）、D1（ルームとゲーム状態の永続化）です。Rust版と同じAPIパス、JSONフィールド、ゲーム処理を `worker/src/` に実装しています。
-
-設定はリポジトリルートの `wrangler.toml`、D1 schemaは `database/migrations/0001_rooms.sql` にあります。CloudflareアカウントでD1を作り、作成時に表示されたIDを設定します:
+## よく使うコマンド
 
 ```powershell
-npm ci
-npx wrangler d1 create cracker-vs-company
+npm run dev:worker       # Workerとビルド済み画面を起動（8787）
+npm run dev:frontend     # Vite画面を起動（5173、Worker APIは8787）
+npm run db:local         # ローカルD1にmigrationを適用
+npm run check            # フロントエンドビルドとWorker型チェック
+npm run deploy           # ビルドしてCloudflareへデプロイ
 ```
 
-作成結果の `database_id` を `wrangler.toml` に反映し、本番スキーマを作成します。
+## 主なファイル
 
-```powershell
-npm run db:remote
-```
-
-既存のPostgreSQL部屋を引き継ぐ場合は、`backend/.env` の `DATABASE_URL` が有効で、`psql` とCloudflareのWrangler認証が利用できる状態で次を実行します。既存のD1 room IDは上書きせず、重複をスキップします。
-
-```powershell
-npm run migrate:postgres
-```
-
-ローカル開発とデプロイ:
-
-```powershell
-npm run db:local
-npm run dev:worker
-npm run check
-npm run deploy
-```
-
-`npm run deploy` はフロントエンドをビルドしてからWorkerをデプロイします。PostgreSQLはローカル旧版と一回限りのデータ移行でのみ使用します。
-
-## コマンド一覧
-
-フロントエンド:
-
-```powershell
-cd frontend
-npm run dev       # 開発サーバー
-npm run lint      # Oxlint
-npm run build     # 型チェックと本番ビルド
-npm run preview   # ビルド結果の確認
-```
-
-バックエンド:
-
-```powershell
-cd backend
-cargo run         # 開発サーバー
-cargo fmt         # Rustコードの整形
-cargo check       # コンパイル確認
-cargo test        # テスト
-```
-
-変更後は、少なくともフロントエンドで `npm run lint` と `npm run build`、バックエンドで `cargo fmt --check` と `cargo check` を確認してください。
-
-## 命名規則
-
-基本的に識別子名は英語で記述します。
-
-### 共通
-
-- 名前は用途が分かる具体的な英語にする。
-- 略語は既存APIの略語（例: `roomId`、`room_id`）以外では、原則として使わない。
-- 同じ値をフロントエンドとバックエンドで共有する場合、既存のJSON形式に合わせる。
-- 部屋IDなどの外部データは、勝手に変換せず、境界で型を定義して扱う。
-
-### フロントエンド
-
-| 対象 | 命名規則 | 例 |
-| --- | --- | --- |
-| ページフォルダ | 小文字のフォルダ名 | `pages/title/`、`pages/lobby/`、`pages/room/` |
-| ページコンポーネント | `PascalCase` + `Page` | `TitlePage`、`LobbyPage`、`RoomPage` |
-| コンポーネント・型・インターフェース | `PascalCase` | `TitlePage`、`RoomView` |
-| 関数・変数・フック | `camelCase` | `createRoom`、`roomId`、`useNavigate` |
-| モジュール定数 | `UPPER_SNAKE_CASE` | `API_BASE_URL` |
-| ページのTSX/CSS | コンポーネント名と対応させる | `RoomPage.tsx`、`RoomPage.css` |
-| 共通CSS・ユーティリティ | 小文字、必要な範囲でケバブケース | `global.css`、`header.css` |
-| URLパス | 小文字、複数語は必要に応じてケバブケース | `/lobby`、`/room/:roomId` |
-
-新しいページは `frontend/src/pages/<page-name>/` 配下にTSXとCSSを置き、ルーティングは `frontend/src/App.tsx` の `Routes` に追加します。
-
-```text
-frontend/src/pages/settings/
-├── SettingsPage.tsx
-└── SettingsPage.css
-```
-
-### バックエンド
-
-| 対象 | 命名規則 | 例 |
-| --- | --- | --- |
-| ファイル・モジュール | `snake_case` | `websocket.rs`、`room.rs` |
-| 構造体・列挙型・型エイリアス | `PascalCase` | `Room`、`RoomView`、`ApiError` |
-| 関数・変数・引数 | `snake_case` | `create_room`、`room_id`、`player_token` |
-| 定数・環境変数 | `UPPER_SNAKE_CASE` | `DATABASE_URL` |
-| HTTPハンドラー | リソース名と動作を表すsnake_case | `create_room`、`join_room`、`set_ready` |
-
-APIのJSONフィールドは既存実装に合わせて `snake_case` を使用します。例: `room_id`、`host_ready`、`player_token`。
-
-### PostgreSQL
-
-- テーブル名・カラム名は `snake_case` にする。
-- テーブル名は複数形ではなく、既存のように用途を表す単数形も可だが、新規追加時は既存形式に合わせる。
-- 主キーは原則 `<エンティティ名>_id` にする。例: `room_id`
-- `BOOLEAN` の状態は `started`、`host_ready` のように、意味が明確な形容詞または過去分詞で表す。
-- 新しいSQLは `database/` に配置する。
-
-### Git運用
-
-ブランチ名とコミットメッセージはチーム全員が追跡しやすいよう、次の形式を推奨します。
-
-```text
-feature/<機能名>
-fix/<修正内容>
-docs/<文書内容>
-refactor/<対象>
-
-feat: 部屋一覧を追加
-fix: 部屋参加時のトークン更新を修正
-docs: 環境構築手順を追加
-```
-
-ブランチ名とコミット本文は英語でも日本語でも構いませんが、1リポジトリ内では形式を統一してください。
+- `frontend/`: React画面とAPI/WebSocketクライアント
+- `worker/src/index.ts`: Worker API、D1アクセス、Durable Object
+- `worker/src/game.ts`: ゲーム状態とルール
+- `wrangler.toml`: Worker、D1、Durable Object、静的ファイルの設定
+- `database/migrations/`: D1スキーマ変更
+- `backend/`: 旧RustサーバーとPostgreSQLデータ移行元
