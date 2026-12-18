@@ -14,14 +14,14 @@ import HexBoard from "./hexBoard";
 
 const PIECE_OPTIONS: Record<Side, { kind: PieceKind; label: string }[]> = {
   Attacker: [
-    { kind: "Distributed", label: "分散駒" },
-    { kind: "Anonymous", label: "匿名駒" },
-    { kind: "Attack", label: "攻撃駒" },
+    { kind: "Distributed", label: "ワーム" },
+    { kind: "Anonymous", label: "スパイウェア" },
+    { kind: "Attack", label: "ランサムウェア" },
   ],
   Defender: [
-    { kind: "Vpn", label: "VPN駒" },
-    { kind: "Secure", label: "セキュア駒" },
-    { kind: "AntiVirus", label: "アンチウイルス駒" },
+    { kind: "Vpn", label: "EDR" },
+    { kind: "Secure", label: "通信解析" },
+    { kind: "AntiVirus", label: "逆探知" },
   ],
 };
 
