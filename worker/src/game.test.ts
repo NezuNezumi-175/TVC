@@ -1,0 +1,257 @@
+import { describe, expect, it } from "vitest";
+import { applyGameMessage, gameView, newGame, parseGame } from "./game";
+import type { Game, Side } from "./game";
+
+const at = (q: number, r: number) => ({ q, r });
+const send = (g: Game, side: Side, message: Record<string, unknown>) =>
+  applyGameMessage(g, side, message);
+const tileAt = (g: Game, q: number, r: number) =>
+  g.board.tiles.find((t) => t.coord.q === q && t.coord.r === r)!;
+const pieceAt = (g: Game, q: number, r: number) => tileAt(g, q, r).piece;
+const confirmBoth = (g: Game) => {
+  send(g, "Attacker", { type: "confirm" });
+  send(g, "Defender", { type: "confirm" });
+};
+
+const backups = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+] as const;
+
+/** 攻撃側の最初の駒(5,0)とバックアップ駒3個を置いて、初期探知の場面にする */
+function inInitialScan(): Game {
+  const g = newGame();
+  send(g, "Attacker", { type: "start_attacker", coord: at(5, 0) });
+  for (const [q, r] of backups)
+    send(g, "Defender", { type: "place_backup", coord: at(q, r) });
+  return g;
+}
+
+/** 行動決定（Planning）の場面にする */
+function inPlanning(): Game {
+  const g = inInitialScan();
+  confirmBoth(g);
+  return g;
+}
+
+describe("セットアップ", () => {
+  it("場面が順番どおりに進む", () => {
+    const g = newGame();
+    expect(g.phase).toBe("AttackerStart");
+    expect(() =>
+      send(g, "Attacker", { type: "start_attacker", coord: at(2, 0) }),
+    ).toThrow("外周");
+    send(g, "Attacker", { type: "start_attacker", coord: at(5, 0) });
+    expect(g.phase).toBe("BackupPlacement");
+    expect(() =>
+      send(g, "Defender", { type: "place_backup", coord: at(5, -1) }),
+    ).toThrow("外周");
+    for (const [q, r] of backups)
+      send(g, "Defender", { type: "place_backup", coord: at(q, r) });
+    expect(g.phase).toBe("InitialScan");
+    confirmBoth(g);
+    expect(g.phase).toBe("Planning");
+  });
+
+  it("相手陣営の操作は拒否される", () => {
+    expect(() =>
+      send(newGame(), "Defender", { type: "start_attacker", coord: at(5, 0) }),
+    ).toThrow("攻撃側だけ");
+  });
+});
+
+describe("見える情報", () => {
+  it("自分の駒だけが見え、内部情報は送られない", () => {
+    const g = inPlanning();
+    const pieces = (side: Side) =>
+      gameView(g, side)
+        .board.tiles.filter((t) => t.piece)
+        .map((t) => t.piece);
+    expect(pieces("Attacker")).toEqual(["Distributed"]);
+    expect(pieces("Defender")).toEqual(["Backup", "Backup", "Backup"]);
+    expect(JSON.stringify(gameView(g, "Attacker"))).not.toContain(
+      "scan_immune",
+    );
+  });
+});
+
+describe("探知", () => {
+  it("結果は周辺の駒の総数だけで、本人にだけ記録される", () => {
+    const g = inInitialScan();
+    const view = send(g, "Defender", { type: "scan", coord: at(0, 0) });
+    expect(view.my_scan_records[0].result.count).toBe(3);
+    expect(view.my_scans_remaining).toBe(2);
+    expect(gameView(g, "Attacker").my_scan_records).toHaveLength(0);
+  });
+
+  it("探知は3回まで", () => {
+    const g = inInitialScan();
+    for (let i = 0; i < 3; i++)
+      send(g, "Defender", { type: "scan", coord: at(0, 0) });
+    expect(() =>
+      send(g, "Defender", { type: "scan", coord: at(0, 0) }),
+    ).toThrow("使い切り");
+  });
+
+  it("匿名駒は防衛側の最初の探知を1回だけ避ける", () => {
+    const g = inInitialScan();
+    const tile = tileAt(g, 1, -1);
+    tile.piece = "Anonymous";
+    tile.scan_immune = true;
+    const first = send(g, "Defender", { type: "scan", coord: at(0, 0) });
+    const second = send(g, "Defender", { type: "scan", coord: at(0, 0) });
+    expect(first.my_scan_records[0].result.count).toBe(3);
+    expect(second.my_scan_records[1].result.count).toBe(4);
+  });
+});
+
+describe("駒の配置", () => {
+  it("自分の陣営の駒の隣にしか置けない（相手の駒の隣は数えない）", () => {
+    const g = inPlanning();
+    expect(() =>
+      send(g, "Attacker", {
+        type: "place",
+        kind: "Anonymous",
+        coord: at(2, 0),
+      }),
+    ).toThrow("隣");
+    expect(() =>
+      send(g, "Defender", { type: "place", kind: "Vpn", coord: at(4, 0) }),
+    ).toThrow("隣");
+    send(g, "Attacker", { type: "place", kind: "Anonymous", coord: at(4, 0) });
+    expect(pieceAt(g, 4, 0)).toBe("Anonymous");
+  });
+
+  it("1ターンに3個まで。次のターンで数が戻る", () => {
+    const g = inPlanning();
+    for (const [q, r] of [
+      [4, 0],
+      [4, 1],
+      [5, -1],
+    ] as const) {
+      send(g, "Attacker", {
+        type: "place",
+        kind: "Distributed",
+        coord: at(q, r),
+      });
+    }
+    expect(() =>
+      send(g, "Attacker", {
+        type: "place",
+        kind: "Distributed",
+        coord: at(3, 0),
+      }),
+    ).toThrow("3個");
+    confirmBoth(g);
+    send(g, "Attacker", {
+      type: "place",
+      kind: "Distributed",
+      coord: at(3, 0),
+    });
+    expect(pieceAt(g, 3, 0)).toBe("Distributed");
+  });
+
+  it("匿名駒は攻撃側だけが、分散駒に1回だけ変えられる", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Anonymous", coord: at(4, 0) });
+    expect(() =>
+      send(g, "Defender", { type: "transform", coord: at(4, 0) }),
+    ).toThrow("攻撃側");
+    send(g, "Attacker", { type: "transform", coord: at(4, 0) });
+    expect(pieceAt(g, 4, 0)).toBe("Distributed");
+    expect(() =>
+      send(g, "Attacker", { type: "transform", coord: at(4, 0) }),
+    ).toThrow("匿名駒ではありません");
+  });
+});
+
+describe("攻撃", () => {
+  it("壊れた駒のタイルは、次のターンの間だけ不動になる", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+    send(g, "Defender", { type: "place", kind: "Vpn", coord: at(2, 0) });
+    send(g, "Attacker", { type: "toggle_flag", coord: at(2, 0) });
+    confirmBoth(g);
+    expect(pieceAt(g, 2, 0)).toBeNull();
+    expect(g.turn).toBe(2);
+    expect(() =>
+      send(g, "Defender", { type: "place", kind: "Vpn", coord: at(2, 0) }),
+    ).toThrow("不動");
+    confirmBoth(g);
+    send(g, "Defender", { type: "place", kind: "Vpn", coord: at(2, 0) });
+    expect(pieceAt(g, 2, 0)).toBe("Vpn");
+  });
+
+  it("相互攻撃では両方の駒が壊れる", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+    send(g, "Defender", { type: "place", kind: "Vpn", coord: at(2, 0) });
+    send(g, "Defender", { type: "place", kind: "AntiVirus", coord: at(-2, 0) });
+    send(g, "Attacker", { type: "toggle_flag", coord: at(2, 0) });
+    send(g, "Defender", { type: "toggle_flag", coord: at(4, 0) });
+    confirmBoth(g);
+    expect(pieceAt(g, 2, 0)).toBeNull();
+    expect(pieceAt(g, 4, 0)).toBeNull();
+    expect(pieceAt(g, 5, 0)).toBe("Distributed");
+  });
+
+  it("攻撃回数は攻撃駒の個数で、他の駒は数えない", () => {
+    const g = inPlanning();
+    expect(gameView(g, "Attacker").my_attack_count).toBe(0);
+    send(g, "Attacker", { type: "place", kind: "Anonymous", coord: at(4, 0) });
+    expect(gameView(g, "Attacker").my_attack_count).toBe(0);
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 1) });
+    expect(gameView(g, "Attacker").my_attack_count).toBe(1);
+  });
+});
+
+describe("勝敗", () => {
+  const placeThreeAttackPieces = (g: Game) => {
+    for (const [q, r] of [
+      [4, 0],
+      [4, 1],
+      [5, -1],
+    ] as const) {
+      send(g, "Attacker", { type: "place", kind: "Attack", coord: at(q, r) });
+    }
+    send(g, "Attacker", { type: "toggle_flag", coord: at(0, 0) });
+  };
+
+  it("バックアップ駒が残っている間は、核サーバーに当たらない", () => {
+    const g = inPlanning();
+    placeThreeAttackPieces(g);
+    confirmBoth(g);
+    expect(g.core_hits).toBe(0);
+  });
+
+  it("バックアップ駒がなくなったあと、核サーバーに3回当てると攻撃側の勝ち", () => {
+    const g = inPlanning();
+    for (const [q, r] of backups) tileAt(g, q, r).piece = null;
+    placeThreeAttackPieces(g);
+    confirmBoth(g);
+    expect(g.core_hits).toBe(3);
+    expect(g.winner).toBe("Attacker");
+    expect(g.phase).toBe("Finished");
+    expect(() => send(g, "Attacker", { type: "confirm" })).toThrow();
+  });
+
+  it("15ターン経過で防衛側の勝ち", () => {
+    const g = inPlanning();
+    for (let i = 0; i < 14; i++) confirmBoth(g);
+    expect(g.winner).toBeNull();
+    confirmBoth(g);
+    expect(g.winner).toBe("Defender");
+    expect(g.phase).toBe("Finished");
+  });
+});
+
+describe("保存データの検査", () => {
+  it("正しいゲームは通り、壊れたデータは拒否される", () => {
+    expect(() => parseGame(newGame())).not.toThrow();
+    expect(() => parseGame({})).toThrow();
+    const bad = newGame();
+    bad.board.tiles[0].piece = "Unknown" as never;
+    expect(() => parseGame(bad)).toThrow("不正");
+  });
+});
