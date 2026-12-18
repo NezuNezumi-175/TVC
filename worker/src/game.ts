@@ -1,4 +1,5 @@
 import { PIECES, isPieceKind, sideOf } from "./pieces";
+const GAME_VERSION = 2;
 import type { PieceKind, Side } from "./pieces";
 export type { PieceKind, Side };
 export type Coord = { q: number; r: number };
@@ -12,6 +13,8 @@ type Tile = {
 type ScanResult = { center: Coord; count: number };
 type ScanRecord = { turn: number; result: ScanResult };
 export type Game = {
+  version: number;
+  placed_kinds_this_turn: Partial<Record<PieceKind, number>>;
   board: { tiles: Tile[] };
   flags: { attacker: Coord[]; defender: Coord[] };
   scan_budget: { attacker: number; defender: number };
@@ -75,6 +78,8 @@ const ensure: (ok: unknown, message: string) => asserts ok = (ok, message) => {
 
 export function newGame(): Game {
   return {
+    version: GAME_VERSION,
+    placed_kinds_this_turn: {},
     board: {
       tiles: coords.map((c) => ({
         coord: { ...c },
@@ -139,6 +144,11 @@ export function gameView(g: Game, side: Side) {
     my_scan_records:
       g.scan_records[side.toLowerCase() as "attacker" | "defender"],
     my_attack_count: attackCount(g, side),
+    my_kinds_placed_this_turn: Object.fromEntries(
+      Object.entries(g.placed_kinds_this_turn).filter(
+        ([k]) => sideOf(k as PieceKind) === side,
+      ),
+    ),
     my_placements_left: Math.max(
       0,
       3 - g.placed_this_turn[side.toLowerCase() as "attacker" | "defender"],
@@ -204,6 +214,7 @@ function endTurn(g: Game) {
   } else {
     g.turn++;
     g.placed_this_turn = { attacker: 0, defender: 0 };
+    g.placed_kinds_this_turn = {};
   }
 }
 
@@ -256,6 +267,11 @@ export function applyGameMessage(
         "バックアップ駒は配置時間にしか置けません",
       );
       ensure(g.placed_this_turn[me] < 3, "1ターンに置ける駒は3個までです");
+      const limit = PIECES[kind].perTurnLimit;
+      ensure(
+        limit === undefined || (g.placed_kinds_this_turn[kind] ?? 0) < limit,
+        "この駒は1ターンに置ける数に達しています",
+      );
       ensure(
         neighbors(c).some(
           (n) => tileOf(g, n)?.piece && sideOf(tileOf(g, n)!.piece!) === side,
@@ -264,6 +280,8 @@ export function applyGameMessage(
       );
       place(g, c, kind);
       g.placed_this_turn[me]++;
+      g.placed_kinds_this_turn[kind] =
+        (g.placed_kinds_this_turn[kind] ?? 0) + 1;
       break;
     }
     case "transform":
@@ -312,6 +330,7 @@ export function parseGame(raw: unknown): Game {
     g && Array.isArray(g.board?.tiles) && g.board.tiles.length === 91,
     "保存されたゲーム状態が不正です",
   );
+  ensure(g.version === GAME_VERSION, "保存されたゲーム状態が不正です");
   ensure(
     [
       "AttackerStart",

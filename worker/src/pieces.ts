@@ -16,16 +16,33 @@ export type PieceSpec = {
   range: PlacementRange;
   /** 攻撃回数への換算（0なら、攻撃回数には関係しない） */
   attackWeight: number;
+  /** 1ターンに置ける数の上限（省略すると、駒の種類ごとの制限はない） */
+  perTurnLimit?: number;
 };
 
 /** 駒ごとの設定。新しい駒を足すときは、ここに1件足す */
 export const PIECES: Record<PieceKind, PieceSpec> = {
   Distributed: { side: "Attacker", range: "Adjacent", attackWeight: 0 },
   Anonymous: { side: "Attacker", range: "Adjacent", attackWeight: 0 },
-  Attack: { side: "Attacker", range: "Adjacent", attackWeight: 1 },
+  Attack: {
+    side: "Attacker",
+    range: "Adjacent",
+    attackWeight: 1,
+    perTurnLimit: 1,
+  },
   Vpn: { side: "Defender", range: "Adjacent", attackWeight: 0 },
-  Secure: { side: "Defender", range: "Adjacent", attackWeight: 0 },
-  AntiVirus: { side: "Defender", range: "Adjacent", attackWeight: 1 },
+  Secure: {
+    side: "Defender",
+    range: "Adjacent",
+    attackWeight: 0,
+    perTurnLimit: 1,
+  },
+  AntiVirus: {
+    side: "Defender",
+    range: "Adjacent",
+    attackWeight: 1,
+    perTurnLimit: 1,
+  },
   Backup: { side: "Defender", range: "SetupOnly", attackWeight: 0 },
 };
 

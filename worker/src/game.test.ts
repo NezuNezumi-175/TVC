@@ -164,6 +164,41 @@ describe("駒の配置", () => {
       send(g, "Attacker", { type: "transform", coord: at(4, 0) }),
     ).toThrow("匿名駒ではありません");
   });
+  it("攻撃駒・セキュア駒・アンチウイルス駒は、それぞれ1ターンに1個まで", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+    expect(() =>
+      send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 1) }),
+    ).toThrow("1ターンに置ける数");
+    send(g, "Attacker", {
+      type: "place",
+      kind: "Distributed",
+      coord: at(4, 1),
+    }); // ほかの駒は置ける
+
+    send(g, "Defender", { type: "place", kind: "AntiVirus", coord: at(-2, 0) });
+    expect(() =>
+      send(g, "Defender", {
+        type: "place",
+        kind: "AntiVirus",
+        coord: at(0, 2),
+      }),
+    ).toThrow("1ターンに置ける数");
+    send(g, "Defender", { type: "place", kind: "Secure", coord: at(0, 2) }); // 種類が違えば置ける
+
+    confirmBoth(g);
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(5, -1) }); // 次のターンは置ける
+    expect(gameView(g, "Attacker").my_attack_count).toBe(2);
+  });
+
+  it("今ターン置いた種類の数は、自分の駒だけが画面に送られる", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+    expect(gameView(g, "Attacker").my_kinds_placed_this_turn).toEqual({
+      Attack: 1,
+    });
+    expect(gameView(g, "Defender").my_kinds_placed_this_turn).toEqual({});
+  });
 });
 
 describe("攻撃", () => {
@@ -207,30 +242,29 @@ describe("攻撃", () => {
 });
 
 describe("勝敗", () => {
-  const placeThreeAttackPieces = (g: Game) => {
-    for (const [q, r] of [
-      [4, 0],
-      [4, 1],
-      [5, -1],
-    ] as const) {
-      send(g, "Attacker", { type: "place", kind: "Attack", coord: at(q, r) });
-    }
-    send(g, "Attacker", { type: "toggle_flag", coord: at(0, 0) });
-  };
+  const placeAttackPiece = (g: Game, q: number, r: number) =>
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(q, r) });
 
   it("バックアップ駒が残っている間は、核サーバーに当たらない", () => {
     const g = inPlanning();
-    placeThreeAttackPieces(g);
+    placeAttackPiece(g, 4, 0);
+    send(g, "Attacker", { type: "toggle_flag", coord: at(0, 0) });
     confirmBoth(g);
     expect(g.core_hits).toBe(0);
   });
 
-  it("バックアップ駒がなくなったあと、核サーバーに3回当てると攻撃側の勝ち", () => {
+  it("バックアップ駒がなくなったあと、核サーバーに当て続けると攻撃側の勝ち", () => {
     const g = inPlanning();
     for (const [q, r] of backups) tileAt(g, q, r).piece = null;
-    placeThreeAttackPieces(g);
+    placeAttackPiece(g, 4, 0);
+    send(g, "Attacker", { type: "toggle_flag", coord: at(0, 0) });
     confirmBoth(g);
-    expect(g.core_hits).toBe(3);
+    expect(g.core_hits).toBe(1); // 攻撃駒1個で、攻撃1回
+    expect(g.winner).toBeNull();
+
+    placeAttackPiece(g, 4, 1);
+    confirmBoth(g);
+    expect(g.core_hits).toBe(3); // 攻撃駒2個で、攻撃2回
     expect(g.winner).toBe("Attacker");
     expect(g.phase).toBe("Finished");
     expect(() => send(g, "Attacker", { type: "confirm" })).toThrow();
@@ -253,5 +287,10 @@ describe("保存データの検査", () => {
     const bad = newGame();
     bad.board.tiles[0].piece = "Unknown" as never;
     expect(() => parseGame(bad)).toThrow("不正");
+  });
+  it("バージョンのない古いデータは拒否される", () => {
+    const old: Record<string, unknown> = { ...newGame() };
+    delete old.version;
+    expect(() => parseGame(old)).toThrow("不正");
   });
 });
