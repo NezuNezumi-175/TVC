@@ -187,7 +187,10 @@ export default function HexGameScreen({
             <br />
             <strong>核サーバー攻撃回数:</strong> {game.core_hits} / 3
             <br />
-            <strong>自分の攻撃回数:</strong> {game.my_attack_count}
+            <strong>自分の攻撃回数:</strong>{" "}
+            {mySide === "Attacker"
+              ? (pieceCounts.Attack ?? 0)
+              : game.my_attack_count}
             <br />
             <strong>残り配置数:</strong> {game.my_placements_left}
             <br />
