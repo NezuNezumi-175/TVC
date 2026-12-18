@@ -368,17 +368,19 @@ mod tests {
         assert!(game.place(Side::Defender, PieceKind::Vpn, Coord::new(2, 0)).is_ok());
     }
 
-    #[test]
+        #[test]
     fn attacker_wins_by_hitting_the_core_three_times() {
         let mut game = game_in_planning();
         // バックアップ駒をすべて壊しておく
         for (q, r) in [(1, 0), (-1, 0), (0, 1)] {
             game.board.tile_mut(Coord::new(q, r)).unwrap().destroy();
         }
+        // 最初の分散駒(5,0)の隣に、攻撃駒を3個置く
         game.place(Side::Attacker, PieceKind::Attack, Coord::new(4, 0)).unwrap();
-        game.place(Side::Attacker, PieceKind::Anonymous, Coord::new(4, 1)).unwrap();
+        game.place(Side::Attacker, PieceKind::Attack, Coord::new(4, 1)).unwrap();
+        game.place(Side::Attacker, PieceKind::Attack, Coord::new(5, -1)).unwrap();
         game.toggle_flag(Side::Attacker, Coord::CENTER).unwrap();
-        confirm_both(&mut game); // 駒が3個なので攻撃3回
+        confirm_both(&mut game); // 攻撃駒が3個なので攻撃3回
 
         assert_eq!(game.winner(), Some(Side::Attacker));
         assert_eq!(game.phase(), Phase::Finished);

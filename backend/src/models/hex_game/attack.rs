@@ -2,19 +2,14 @@ use super::board::{coord::Coord, grid::Board};
 use super::flags::Flags;
 use super::pieces::kind::{PieceKind, Side};
 
-/// 攻撃回数。攻撃駒（攻撃側=攻撃駒、防衛側=アンチウイルス駒）が盤面にあるとき、
-/// 自分の駒の数と同じ回数になる。なければ0回。
+/// 攻撃回数。攻撃側は攻撃駒、防衛側はアンチウイルス駒、それぞれ自身の個数と同じ回数になる。
+/// 他の駒（分散駒、VPN駒など）は数えない。
 pub fn attack_count(board: &Board, side: Side) -> usize {
     let attack_piece = match side {
         Side::Attacker => PieceKind::Attack,
         Side::Defender => PieceKind::AntiVirus,
     };
-    let has_attack_piece = board.tiles().iter().any(|t| t.piece == Some(attack_piece));
-    if has_attack_piece {
-        board.piece_count(side)
-    } else {
-        0
-    }
+    board.count_of(attack_piece)
 }
 
 /// フラッグの中から、攻撃回数ぶんだけランダムに攻撃対象を選ぶ（同じタイルが複数回選ばれてもよい）。
@@ -110,16 +105,20 @@ mod tests {
     }
 
     #[test]
-    fn attack_count_equals_own_piece_count_with_an_attack_piece() {
+    fn attack_count_is_the_number_of_attack_pieces_only() {
         let mut board = Board::new();
         put(&mut board, 5, 0, PieceKind::Distributed);
         put(&mut board, 4, 0, PieceKind::Attack);
         put(&mut board, 4, 1, PieceKind::Anonymous);
-        assert_eq!(attack_count(&board, Side::Attacker), 3);
+        // 攻撃駒は1個だけなので、他の駒があっても1回
+        assert_eq!(attack_count(&board, Side::Attacker), 1);
+
+        put(&mut board, 5, -1, PieceKind::Attack);
+        assert_eq!(attack_count(&board, Side::Attacker), 2);
 
         put(&mut board, -5, 0, PieceKind::Vpn);
         put(&mut board, -4, 0, PieceKind::AntiVirus);
-        assert_eq!(attack_count(&board, Side::Defender), 2);
+        assert_eq!(attack_count(&board, Side::Defender), 1);
     }
 
     #[test]
@@ -194,12 +193,12 @@ mod tests {
         assert!(board.tile(Coord::new(-4, 0)).unwrap().piece.is_some());
     }
 
-    #[test]
+      #[test]
     fn core_can_be_hit_only_after_all_backups_are_gone() {
         let mut board = Board::new();
+        put(&mut board, 5, 0, PieceKind::Attack);
         put(&mut board, 4, 0, PieceKind::Attack);
-        put(&mut board, 5, 0, PieceKind::Distributed);
-        put(&mut board, 4, 1, PieceKind::Anonymous); // 攻撃回数3
+        put(&mut board, 4, 1, PieceKind::Attack); // 攻撃駒3個で攻撃3回
         let mut flags = Flags::default();
         flags.toggle(Side::Attacker, Coord::CENTER).unwrap();
         let mut pick = |_n: usize| 0;
