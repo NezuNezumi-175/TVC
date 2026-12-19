@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import footmanImage from '../../assets/footman.webp'
 import businessmanImage from '../../assets/businessman.webp'
+import { useStoryMusic } from '../../features/story/useStoryMusic'
 import './SummaryPage.css'
 
 type StoryEntry = {
@@ -67,6 +68,7 @@ const story: StoryEntry[] = [
 export default function SummaryPage() {
   const navigate = useNavigate()
   const [index, setIndex] = useState(0)
+  const { musicEnabled, toggleMusic } = useStoryMusic()
   const isLast = index === story.length - 1
   const entry = story[index]
 
@@ -97,7 +99,12 @@ export default function SummaryPage() {
       <header className="story-header">
         <span className="story-brand"><b>T</b><b>V</b><b>C</b></span>
         <span className="story-chapter">PROLOGUE</span>
-        <button className="story-skip" onClick={() => navigate('/lobby')}>スキップ <span aria-hidden="true">››</span></button>
+        <div className="story-header-actions">
+          <button className="story-music-toggle" type="button" aria-pressed={musicEnabled} onClick={toggleMusic}>
+            BGM {musicEnabled ? 'ON' : 'OFF'}
+          </button>
+          <button className="story-skip" onClick={() => navigate('/lobby')}>スキップ <span aria-hidden="true">››</span></button>
+        </div>
       </header>
 
       {entry.character && (

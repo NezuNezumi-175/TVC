@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import footmanImage from '../../assets/footman.webp'
 import businessmanImage from '../../assets/businessman.webp'
+import { useStoryMusic } from '../../features/story/useStoryMusic'
 import './EndingPage.css'
 
 type StoryEntry = {
@@ -86,6 +87,76 @@ const defenseStory: StoryEntry[] = [
   { type: 'system', text: '[END]\n\n【NORMAL END】\n～守られた情報資産、失われた労働意欲～' },
 ]
 
+const attackStory: StoryEntry[] = [
+  { type: 'system', text: 'DEFENSE FAILED\nSECURITY STATUS : COMPROMISED\nTHREAT LEVEL : CRITICAL' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: '……は？' },
+  { type: 'narration', text: '三哲は呆然とボードを見つめる。' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: 'いやいやいや……。' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: 'なんだよこのクソゲー！！' },
+  { type: 'narration', text: 'その瞬間、社内にけたたましい警報音が鳴り響いた。' },
+  { type: 'dialogue', speaker: '社員', text: '緊急事態発生！！' },
+  { type: 'dialogue', speaker: '社員', text: 'おい！ 何が起きてるんだ！？' },
+  { type: 'dialogue', speaker: '社員', text: '社内システムが応答しません！！' },
+  { type: 'dialogue', speaker: '社員', text: '情報漏洩の可能性があります！！' },
+  { type: 'narration', text: '先ほどまで平穏だったオフィスは、一瞬にしてパニック状態に陥った。' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'おい、三哲君！！' },
+  { type: 'narration', text: '守が血相を変えて駆け寄ってくる。' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: '一体何をしているんだね！！' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: '……はい？' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: '我が社の情報資産が危機にさらされているじゃないか！！' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: 'いや、ちょっと待ってくださいよ！！' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: '君に任せた防衛任務はどうなったんだね！？' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: 'どうなったも何も、入社初日の新人に会社の命運を背負わせる方がおかしいでしょ！！' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'マニュアルだって渡したじゃないか！！' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: '初見であんな複雑なゲームを攻略できるわけないでしょうが！！' },
+  { type: 'narration', text: '（しかも負けたら全部俺の責任って、どんな労働環境だよ！！）' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'まったく……。最近の若者は責任感というものが――' },
+  { type: 'narration', text: 'そのときだった。\n――プルルルルル、プルルルルル。\n守のデスクにある電話が鳴り響く。' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'チッ……こんなときに誰だ！！' },
+  { type: 'narration', text: '守は苛立ちながら受話器を取った。' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'はい！！ NTC西日本、賀馬ですが！？' },
+  { type: 'dialogue', speaker: '攻撃者', text: '……どうも。今回の攻撃を仕掛けた者です。' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: '……何だと？' },
+  { type: 'dialogue', speaker: '攻撃者', text: '御社のシステムは我々の手中にあります。こちらの要求に応じていただけますか？' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'ふざけるな！！' },
+  { type: 'narration', text: '守は受話器越しに怒鳴りつけた。' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: '我が社をどこの企業だと思っている！！\n我々は県内でも有数の大企業、NTC西日本だぞ！！\nその程度の脅迫に屈すると思ったら大間違いだ！！' },
+  { type: 'narration', text: '（おお……。珍しくまともなことを言ってる。）' },
+  { type: 'dialogue', speaker: '攻撃者', text: 'ほう……。本当にいいんですか？' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: '当然だ！！' },
+  { type: 'dialogue', speaker: '攻撃者', text: 'では……。\nあなたが日頃、社内PCで何を閲覧しているのか、社員の皆さんに公開してもよろしいので？' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: '…………。' },
+  { type: 'narration', text: '守の顔から一瞬にして血の気が引いた。' },
+  { type: 'narration', text: '（……ん？）' },
+  { type: 'dialogue', speaker: '攻撃者', text: '聞こえませんでしたか？ あなたの閲覧履歴についてですが。' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'い、いやぁ……それは、そのぉ……。' },
+  { type: 'narration', text: '（おい、急にどうした。）' },
+  { type: 'dialogue', speaker: '攻撃者', text: 'どうされますか？' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'ま、まあまあ……。そんなに急いで結論を出す必要もないでしょう……？' },
+  { type: 'dialogue', speaker: '攻撃者', text: '先ほど、脅迫には屈しないとおっしゃっていましたが？' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'いやいや！ もちろん、その姿勢に変わりはありませんよぉ！ ただですねぇ……お互いに歩み寄ることも、ビジネスにおいては重要かと……。' },
+  { type: 'narration', text: '（秒速で屈してるじゃねぇか。）' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'ですから、その……何卒、閲覧履歴の件だけはご勘弁いただけないでしょうか……。' },
+  { type: 'dialogue', speaker: '攻撃者', text: '…………。' },
+  { type: 'dialogue', speaker: '賀馬守', character: 'boss', text: 'お願いします……本当に……。' },
+  { type: 'narration', text: '（三分前までの威厳はどこに消えたんだよ。）' },
+  { type: 'narration', text: '守は周囲を警戒しながら、小声で話し始めた。\n「ええ……はい……。そこを何とか……。」\n「……はい。申し訳ございません……。」\n「……はい……。」' },
+  { type: 'narration', text: '――数日後――\n三哲は自宅のテレビを眺めていた。' },
+  { type: 'dialogue', speaker: 'ニュースキャスター', text: '続いてのニュースです。' },
+  { type: 'dialogue', speaker: 'ニュースキャスター', text: '大手企業、NTC西日本において、大規模な情報漏洩が発生していたことが明らかになりました。' },
+  { type: 'dialogue', speaker: 'ニュースキャスター', text: '流出した情報には、顧客の個人情報や社内の機密情報が含まれている可能性があり、現在、詳しい調査が進められています。' },
+  { type: 'narration', text: '画面には、NTC西日本の本社ビルが映し出されている。' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: '……あーあ。' },
+  { type: 'dialogue', speaker: 'ニュースキャスター', text: 'また、同社のセキュリティ管理体制についても、問題がなかったか調査が行われています。これについて、同社の担当者は――' },
+  { type: 'narration', text: '（そりゃそうなるよな……。）\n三哲はリモコンを手に取り、テレビの電源を切った。' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: '…………。' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: '……俺、まだ試用期間なんだけどな。' },
+  { type: 'narration', text: 'その直後、スマートフォンに一件の通知が届く。\n【社内連絡】\n差出人：賀馬守\n『三哲君！ 明日の朝、今回のインシデントに関する反省会を行うので、必ず出席するように！』\n『なお、報告書の作成もよろしく！』' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: '…………。' },
+  { type: 'dialogue', speaker: '斜畜三啓', character: 'player', text: '転職しよ。' },
+  { type: 'system', text: '[END]\n\n【BAD END】\n～クソゲーに託された企業の命運～' },
+]
+
 type EndingState = {
   winner?: 'Attacker' | 'Defender'
   roomId?: string
@@ -100,10 +171,11 @@ export default function EndingPage() {
   const location = useLocation()
   const state = (location.state ?? {}) as EndingState
   const [index, setIndex] = useState(0)
+  const { musicEnabled, toggleMusic } = useStoryMusic()
   const [leaving, setLeaving] = useState(false)
   const [finished, setFinished] = useState(false)
   const defenseWon = state.winner === 'Defender'
-  const story = defenseWon ? defenseStory : []
+  const story = defenseWon ? defenseStory : state.winner === 'Attacker' ? attackStory : []
   const isLast = story.length > 0 && index === story.length - 1
 
   const returnToLobby = useCallback(async () => {
@@ -143,9 +215,14 @@ export default function EndingPage() {
       <header className="story-header">
         <span className="story-brand"><b>T</b><b>V</b><b>C</b></span>
         <span className="story-chapter">{defenseWon ? 'DEFENSE SUCCESS' : 'GAME OVER'}</span>
-        <button className="story-skip" disabled={leaving} onClick={() => void returnToLobby()}>
-          {leaving ? '移動中…' : 'スキップ'} <span aria-hidden="true">››</span>
-        </button>
+        <div className="story-header-actions">
+          <button className="story-music-toggle" type="button" aria-pressed={musicEnabled} onClick={toggleMusic}>
+            BGM {musicEnabled ? 'ON' : 'OFF'}
+          </button>
+          <button className="story-skip" disabled={leaving} onClick={() => void returnToLobby()}>
+            {leaving ? '移動中…' : 'スキップ'} <span aria-hidden="true">››</span>
+          </button>
+        </div>
       </header>
       {entry?.character && (
         <img className={`story-character story-character-${entry.character}`} src={entry.character === 'boss' ? businessmanImage : footmanImage} alt="" aria-hidden="true" />
