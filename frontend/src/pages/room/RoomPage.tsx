@@ -11,6 +11,8 @@ import {
 } from "../../services/hexGameApi";
 import type { HexRoomView, GameView, Side } from "../../types/hexGame";
 import HexGameScreen from "../../features/hex-board/hexGameScreen";
+import footmanImage from "../../assets/footman.webp";
+import businessmanImage from "../../assets/businessman.webp";
 
 import "./RoomPage.css";
 
@@ -113,6 +115,21 @@ export default function RoomPage() {
       active = false;
     };
   }, [roomId, playerToken, room?.started, game]);
+
+  useEffect(() => {
+    if (!roomId || !playerToken || !room?.game?.winner) return;
+    navigate('/ending', {
+      replace: true,
+      state: {
+        winner: room.game.winner,
+        roomId,
+        playerToken,
+        turn: room.game.turn,
+        coreHits: room.game.core_hits,
+        mySide: role === 'host' ? 'Attacker' : 'Defender',
+      },
+    });
+  }, [navigate, playerToken, role, room?.game?.core_hits, room?.game?.turn, room?.game?.winner, roomId]);
 
   // 自分の準備状態
   const myReady =
@@ -312,15 +329,20 @@ export default function RoomPage() {
   }
 
   return (
-    <main className="app">
-      <header className="header">
-        <div className="logo">
-          C<span>×</span>C
+    <main className="app room-app">
+      <div className="room-background" aria-hidden="true" />
+      <header className="header room-header">
+        <div className="logo room-logo" aria-label="TVC">
+          <span className="logo-red">T</span><span className="logo-gray">V</span><span className="logo-blue">C</span>
         </div>
         <div className="header-label">オンライン対戦</div>
       </header>
 
       <section className="room-screen">
+        <div className="room-characters" aria-hidden="true">
+          <img className="room-character room-character-left" src={footmanImage} alt="" />
+          <img className="room-character room-character-right" src={businessmanImage} alt="" />
+        </div>
         <div className="room-heading">
           <p className="eyebrow">対戦ルーム</p>
           <h1>対戦の準備</h1>
@@ -425,7 +447,7 @@ export default function RoomPage() {
         </button>
       </section>
 
-      <footer className="footer">
+      <footer className="footer room-footer">
         <span>CRACKER VS COMPANY</span>
         <span>ブラウザ版</span>
       </footer>

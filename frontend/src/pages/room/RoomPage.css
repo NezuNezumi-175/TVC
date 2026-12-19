@@ -4,6 +4,41 @@
   flex-direction: column;
 }
 
+/* Title screen visual theme for the room lobby. */
+.app.room-app {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow: hidden;
+  padding: 0;
+  color: #fff;
+  background: #222;
+}
+
+.room-background {
+  position: fixed;
+  z-index: -2;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(20 20 20 / 35%), rgb(20 20 20 / 62%)),
+    url('../../assets/background_office.webp') center / cover no-repeat;
+}
+
+.room-header {
+  position: relative;
+  z-index: 3;
+  height: 76px;
+  padding: 0 5%;
+  border-bottom: 1px solid #ffffff35;
+  background: rgb(20 20 20 / 58%);
+  backdrop-filter: blur(8px);
+}
+
+.room-header .room-logo { font-size: 30px; letter-spacing: 3px; text-shadow: 0 2px 8px #0008; }
+.room-logo .logo-red { color: #d9323e; }
+.room-logo .logo-gray { color: #d4d4d4; }
+.room-logo .logo-blue { color: #2878d0; }
+.room-header .header-label { color: #f1f1f1; text-shadow: 0 1px 4px #000; }
+
 .result-panel {
   width: min(100% - 32px, 620px);
   margin: auto;
@@ -47,16 +82,37 @@
 .result-panel .room-message { margin: 18px 0 0; }
 
 .room-screen {
+  position: relative;
+  isolation: isolate;
   width: 100%;
-  max-width: 900px;
+  max-width: 1000px;
+  min-height: calc(100vh - 130px);
   margin: 0 auto;
-  padding: 65px 0 80px;
+  padding: 42px 24px 70px;
   text-align: center;
 }
 
+.room-characters {
+  position: fixed;
+  z-index: -1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: min(63vh, 620px);
+  padding: 0 max(4vw, calc((100vw - 1100px) / 2));
+  pointer-events: none;
+  opacity: .74;
+}
+
+.room-character { height: 100%; width: auto; max-width: 34vw; object-fit: contain; object-position: bottom; }
+.room-heading, .room-id-panel, .player-slots, .room-actions, .room-screen > .api-error, .room-screen > .back-button { position: relative; z-index: 1; }
+.room-heading { color: #fff; text-shadow: 0 2px 12px #000b; }
 .room-heading h1 { font-family: var(--font-display); font-size: 48px; letter-spacing: 0; margin: 0; }
-.room-heading p:last-child { color: var(--color-subtext); font-size: 15px; margin-top: 14px; }
-.eyebrow { color: var(--color-gold); font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+.room-heading p:last-child { color: #f2f2f2; font-size: 15px; margin-top: 14px; }
+.eyebrow { color: #ff737b; font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 
 .room-id-panel {
   display: grid;
@@ -64,17 +120,17 @@
   width: min(100%, 360px);
   margin: 30px auto;
   padding: 18px;
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  box-shadow: 0 8px 24px #252c410a;
+  background: rgb(255 255 255 / 94%);
+  border: 1px solid #ffffff;
+  border-radius: 5px;
+  box-shadow: 0 10px 30px #0005;
 }
 
 .room-id-panel span { color: var(--color-subtext); font-size: 13px; }
 .room-id-panel strong { color: var(--color-text); font-family: var(--font-display); font-size: 30px; letter-spacing: 5px; }
 
 .player-slots { display: grid; grid-template-columns: 1fr auto 1fr; gap: 24px; align-items: center; margin: 30px 0; }
-.player-slot { padding: 26px 18px; background: #fff; border: 1px solid var(--color-border); border-radius: 16px; box-shadow: 0 10px 26px #252c410a; }
+.player-slot { padding: 26px 18px; background: rgb(255 255 255 / 94%); border: 1px solid #ffffff; border-radius: 5px; box-shadow: 0 10px 26px #0004; }
 .player-role { color: var(--color-subtext); font-family: var(--font-display); font-size: 11px; font-weight: 700; letter-spacing: 1px; }
 .player-icon { display: grid; place-items: center; width: 54px; height: 54px; margin: 14px auto; border-radius: 50%; background: #fce7e9; color: var(--color-gold); font-weight: 800; }
 .player-icon.guest { background: #eceef4; color: var(--color-text); }
@@ -88,7 +144,7 @@
   width: 100%;
   margin-top: 15px;
   padding: 15px 18px;
-  background: var(--color-gold);
+  background: #d9323e;
   color: #fff;
   border: 0;
   border-radius: 11px;
@@ -99,21 +155,25 @@
   transition: transform .18s, background .18s;
 }
 
-.room-button:hover, .start-game-button:hover:not(:disabled) { background: #d9323e; transform: translateY(-2px); }
-.room-message { margin-top: 20px; color: var(--color-subtext); font-size: 14px; line-height: 1.7; }
-.back-button { margin-top: 28px; padding: 11px 18px; background: transparent; border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-subtext); font-family: var(--font-main); font-size: 14px; cursor: pointer; }
-.back-button:hover { color: var(--color-text); border-color: var(--color-gold); }
+.room-button:hover, .start-game-button:hover:not(:disabled) { background: #b92732; transform: translateY(-2px); }
+.room-message { margin-top: 20px; color: #fff; font-size: 14px; line-height: 1.7; text-shadow: 0 1px 5px #000; }
+.back-button { margin-top: 28px; padding: 11px 18px; background: rgb(25 25 25 / 76%); border: 1px solid #ffffff85; border-radius: 4px; color: #fff; font-family: var(--font-main); font-size: 14px; cursor: pointer; }
+.back-button:hover { color: #fff; border-color: #ff737b; }
 .start-game-button:disabled { background: #dddfe6; color: #858b9a; cursor: not-allowed; }
 .api-error { color: #c62832; text-align: center; margin: 20px 0; font-size: 14px; }
+.room-footer { position: relative; z-index: 2; color: #fff; border-top: 1px solid #ffffff35; background: rgb(20 20 20 / 65%); }
 
 button:focus-visible { outline: 3px solid #f1404b66; outline-offset: 3px; }
 
 @media (max-width: 650px) {
-  .room-screen { padding: 45px 0 55px; }
+  .room-screen { padding: 38px 18px 55px; }
   .room-heading h1 { font-size: 38px; }
   .player-slots { grid-template-columns: 1fr; gap: 12px; }
   .versus { padding: 0; }
   .player-slot { padding: 20px 16px; }
   .result-panel { padding: 36px 22px; }
   footer { flex-direction: column; text-align: center; }
+  .room-characters { height: 44vh; padding: 0; opacity: .48; }
+  .room-character { max-width: 48vw; }
+  .room-id-panel { width: min(100%, 360px); }
 }
