@@ -1,0 +1,308 @@
+.story-page {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background: #111820;
+}
+
+.story-background,
+.story-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+
+.story-background {
+  background: url('../../assets/background_office.webp') center / cover no-repeat;
+  filter: saturate(.78);
+  transform: scale(1.02);
+}
+
+.story-shade {
+  z-index: -1;
+  background: linear-gradient(180deg, rgb(7 13 21 / 52%) 0%, rgb(7 13 21 / 8%) 38%, rgb(7 13 21 / 50%) 62%, rgb(7 13 21 / 88%) 100%);
+}
+
+.story-header {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: clamp(16px, 3vw, 32px) clamp(18px, 5vw, 64px);
+}
+
+.story-brand {
+  display: flex;
+  gap: 3px;
+  font-family: sans-serif;
+  font-size: clamp(24px, 3vw, 38px);
+  font-weight: 900;
+  letter-spacing: 2px;
+  line-height: 1;
+  text-shadow: 0 2px 12px #000;
+}
+
+.story-brand b:nth-child(1) { color: #d9323e; }
+.story-brand b:nth-child(2) { color: #d4d4d4; }
+.story-brand b:nth-child(3) { color: #2878d0; }
+
+.story-chapter {
+  margin-left: auto;
+  margin-right: 22px;
+  color: rgb(255 255 255 / 72%);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .2em;
+}
+
+.story-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.story-music-toggle {
+  padding: 9px 12px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 3px;
+  color: #fff;
+  background: rgb(12 18 25 / 48%);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.story-music-toggle:hover,
+.story-music-toggle[aria-pressed="false"] {
+  border-color: rgb(255 255 255 / 38%);
+  background: rgb(12 18 25 / 72%);
+}
+
+.story-skip {
+  padding: 9px 14px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 3px;
+  color: #fff;
+  background: rgb(12 18 25 / 48%);
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.story-skip:hover {
+  border-color: #fff;
+  background: rgb(12 18 25 / 78%);
+}
+
+.story-character {
+  position: absolute;
+  z-index: 0;
+  bottom: 18vh;
+  width: auto;
+  height: min(64vh, 620px);
+  max-width: 37vw;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 12px 22px rgb(0 0 0 / 40%));
+  animation: story-character-in .25s ease-out both;
+}
+
+.story-character-player {
+  left: max(4vw, calc((100vw - 1200px) / 2));
+}
+
+.story-character-boss {
+  right: max(4vw, calc((100vw - 1200px) / 2));
+}
+
+.story-dialogue {
+  position: absolute;
+  z-index: 2;
+  right: max(18px, calc((100vw - 1060px) / 2));
+  bottom: clamp(20px, 4vh, 44px);
+  left: max(18px, calc((100vw - 1060px) / 2));
+  min-height: 190px;
+  padding: 27px clamp(20px, 4vw, 44px) 17px;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 5px;
+  background: linear-gradient(135deg, rgb(13 21 31 / 94%), rgb(20 29 39 / 88%));
+  box-shadow: 0 18px 55px rgb(0 0 0 / 42%), inset 0 1px rgb(255 255 255 / 8%);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  animation: story-panel-in .2s ease-out both;
+}
+
+.story-speaker {
+  position: absolute;
+  top: -17px;
+  left: 28px;
+  min-width: 118px;
+  padding: 7px 18px;
+  border-left: 4px solid #d9323e;
+  border-radius: 2px;
+  background: #172432;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 30%);
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.story-text {
+  max-height: 38vh;
+  margin: 0;
+  overflow-y: auto;
+  color: #f4f6f8;
+  font-size: clamp(15px, 1.55vw, 19px);
+  line-height: 1.95;
+  white-space: pre-line;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+}
+
+.story-dialogue-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  color: rgb(255 255 255 / 46%);
+  font-size: 11px;
+  letter-spacing: .08em;
+}
+
+.story-dialogue-footer i {
+  padding: 0 5px;
+  font-style: normal;
+}
+
+.story-next {
+  color: rgb(255 255 255 / 74%);
+  font-size: 11px;
+}
+
+.story-next b {
+  display: inline-block;
+  margin-left: 8px;
+  color: #e0b35d;
+  animation: story-pulse 1.2s ease-in-out infinite;
+}
+
+.story-dialogue-narration {
+  min-height: 150px;
+  padding-top: 30px;
+}
+
+.story-dialogue-alert {
+  border-color: rgb(255 74 74 / 78%);
+  background: linear-gradient(135deg, rgb(38 14 18 / 97%), rgb(24 17 24 / 95%));
+  box-shadow: 0 0 36px rgb(201 36 46 / 20%), 0 18px 55px rgb(0 0 0 / 42%);
+}
+
+.story-system-label {
+  margin-bottom: 10px;
+  color: #ff5a61;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+.story-dialogue-system {
+  border-color: rgb(224 179 93 / 60%);
+  background: linear-gradient(135deg, rgb(20 24 29 / 97%), rgb(20 26 34 / 95%));
+}
+
+.story-dialogue-system .story-system-label {
+  color: #e0b35d;
+}
+
+.story-dialogue-alert .story-text,
+.story-dialogue-system .story-text {
+  font-family: ui-monospace, Consolas, 'Noto Sans JP', monospace;
+  font-size: clamp(12px, 1.25vw, 15px);
+  line-height: 1.75;
+}
+
+@keyframes story-panel-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes story-character-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes story-pulse {
+  50% { opacity: .45; }
+}
+
+@media (max-width: 650px) {
+  .story-header {
+    padding: 18px 16px;
+  }
+
+  .story-chapter {
+    margin-right: 12px;
+    font-size: 9px;
+  }
+
+  .story-skip {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .story-header-actions { gap: 6px; }
+  .story-music-toggle { padding: 8px 9px; font-size: 11px; }
+
+  .story-character {
+    bottom: 30vh;
+    height: 48vh;
+    max-width: 48vw;
+    opacity: .88;
+  }
+
+  .story-character-player { left: -2vw; }
+  .story-character-boss { right: -2vw; }
+
+  .story-dialogue {
+    right: 12px;
+    bottom: 16px;
+    left: 12px;
+    min-height: 190px;
+    padding: 25px 18px 14px;
+  }
+
+  .story-dialogue-narration {
+    min-height: 155px;
+  }
+
+  .story-text {
+    max-height: 38vh;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+
+  .story-speaker {
+    left: 18px;
+  }
+
+  .story-dialogue-footer {
+    margin-top: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-character,
+  .story-dialogue,
+  .story-next b {
+    animation: none;
+  }
+}

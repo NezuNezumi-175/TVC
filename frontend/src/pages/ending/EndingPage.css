@@ -1,0 +1,29 @@
+.story-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.story-music-toggle {
+  padding: 9px 12px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 3px;
+  color: #fff;
+  background: rgb(12 18 25 / 48%);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.story-music-toggle:hover,
+.story-music-toggle[aria-pressed="false"] {
+  border-color: rgb(255 255 255 / 38%);
+  background: rgb(12 18 25 / 72%);
+}
+
+@media (max-width: 650px) {
+  .story-header-actions { gap: 6px; }
+  .story-music-toggle { padding: 8px 9px; font-size: 11px; }
+}

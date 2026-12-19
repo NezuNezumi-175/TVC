@@ -16,6 +16,15 @@ const WEBSOCKET_BASE_URL = (
   import.meta.env.VITE_WEBSOCKET_BASE_URL || API_BASE_URL.replace(/^http/, "ws")
 ).replace(/\/+$/, "");
 
+class ApiRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 function tokenKey(roomId: string): string {
   return `cvc:${roomId}:token`;
 }
@@ -75,7 +84,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       typeof (data as { error?: unknown }).error === "string"
         ? (data as { error: string }).error
         : `通信に失敗しました（${response.status}）`;
-    throw new Error(message);
+    throw new ApiRequestError(message, response.status);
   }
 
   return data as T;
@@ -150,15 +159,25 @@ export async function leaveHexRoom(
   roomId: string,
   playerToken: string,
 ): Promise<{ deleted: boolean }> {
-  const res = await request<{ deleted: boolean }>(
-    `/api/rooms/${encodeURIComponent(roomId)}/leave`,
-    {
-      method: "POST",
-      body: JSON.stringify({ player_token: playerToken }),
-    },
-  );
-  clearPlayerSession(roomId);
-  return res;
+  try {
+    const res = await request<{ deleted: boolean }>(
+      `/api/rooms/${encodeURIComponent(roomId)}/leave`,
+      {
+        method: "POST",
+        body: JSON.stringify({ player_token: playerToken }),
+      },
+    );
+    clearPlayerSession(roomId);
+    return res;
+  } catch (error) {
+    // The other player may already have deleted the room. In that case this
+    // player has nothing left to leave, so complete the local exit as well.
+    if (error instanceof ApiRequestError && error.status === 404) {
+      clearPlayerSession(roomId);
+      return { deleted: false };
+    }
+    throw error;
+  }
 }
 
 export async function getHexGame(
