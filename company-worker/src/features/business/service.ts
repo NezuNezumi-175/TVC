@@ -1,4 +1,5 @@
-import type { GameEvent } from "../../shared/company-events"
+import type { GameEvent } from "../../../../shared/company-events"
+import { canAccess, type CompanyRole } from "../auth/service"
 
 type Table = { table: string; fields: string[]; required: string[]; searchable: string[] }
 const tables: Record<string, Table> = {
@@ -14,7 +15,7 @@ const tables: Record<string, Table> = {
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
 
-export async function handleBusiness(request: Request, db: D1Database, roomId: string, actor = "room-player"): Promise<Response> {
+export async function handleBusiness(request: Request, db: D1Database, roomId: string, actor = "room-player", role?: CompanyRole): Promise<Response> {
   const url = new URL(request.url), bits = url.pathname.split("/").filter(Boolean), resource = bits[bits.indexOf("admin") + 1], itemId = bits[bits.indexOf("admin") + 2], action = bits[bits.indexOf("admin") + 3]
   if (resource === "dashboard" && request.method === "GET") {
     const names = ["employees", "departments", "customers", "contracts", "invoices", "assets", "services", "incidents"]
@@ -22,7 +23,9 @@ export async function handleBusiness(request: Request, db: D1Database, roomId: s
     const unpaid = (await db.prepare("SELECT COUNT(*) n FROM business_invoices WHERE room_id=? AND status IN ('UNPAID','OVERDUE')").bind(roomId).first<{ n: number }>())?.n ?? 0
     const activeContracts = (await db.prepare("SELECT COUNT(*) n FROM business_contracts WHERE room_id=? AND status='ACTIVE'").bind(roomId).first<{ n: number }>())?.n ?? 0
     const unresolved = (await db.prepare("SELECT COUNT(*) n FROM business_incidents WHERE room_id=? AND status!='RESOLVED'").bind(roomId).first<{ n: number }>())?.n ?? 0
-    return Response.json({ counts: Object.assign({}, ...counts), unpaidInvoices: unpaid, activeContracts, unresolvedIncidents: unresolved, company: await db.prepare("SELECT * FROM business_companies WHERE room_id=?").bind(roomId).first() })
+    const visibleCounts = Object.assign({}, ...counts) as Record<string, number>
+    if (role) for (const name of names) if (!canAccess(role, name)) delete visibleCounts[name]
+    return Response.json({ counts: visibleCounts, ...(role && !canAccess(role, "invoices") ? {} : { unpaidInvoices: unpaid }), ...(role && !canAccess(role, "contracts") ? {} : { activeContracts }), ...(role && !canAccess(role, "incidents") ? {} : { unresolvedIncidents: unresolved }), ...(role && !canAccess(role, "company") ? {} : { company: await db.prepare("SELECT * FROM business_companies WHERE room_id=?").bind(roomId).first() }) })
   }
   if (resource === "company") {
     if (request.method === "GET") return Response.json({ company: await db.prepare("SELECT * FROM business_companies WHERE room_id=?").bind(roomId).first() })

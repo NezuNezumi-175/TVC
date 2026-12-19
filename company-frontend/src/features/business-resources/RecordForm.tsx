@@ -1,0 +1,9 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { Field, Row } from "./config";
+const requiredFields = ["name", "email", "company_name", "customer_id", "invoice_number", "amount", "issue_date", "due_date", "kind", "title", "start_date"];
+export function RecordForm({ title, fields, values, busy, onSave, onCancel }: { title: string; fields: Field[]; values: Row; busy: boolean; onSave: (body: Row) => void; onCancel: () => void }) {
+  const [form, setForm] = useState<HTMLFormElement | null>(null);
+  useEffect(() => { if (!form) return; for (const [key] of fields) { const input = form.elements.namedItem(key); if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) input.value = String(values[key] ?? ""); } }, [form, values, fields]);
+  const submit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const data = new FormData(event.currentTarget); const body: Row = {}; for (const [key] of fields) body[key] = data.get(key); onSave(body); };
+  return <form ref={setForm} className="company-record-form" onSubmit={submit}><div className="form-heading"><div><span>RECORD DETAILS</span><h3>{title}</h3></div><button className="icon-button" type="button" onClick={onCancel} aria-label="閉じる">×</button></div><div className="form-fields">{fields.map(([key, label, type]) => <label key={key}>{label}{key === "description" || key === "notes" ? <textarea name={key} rows={3} placeholder={`${label}を入力`} /> : <input name={key} type={type ?? "text"} placeholder={`${label}を入力`} required={requiredFields.includes(key)} />}</label>)}</div><div className="form-actions"><button type="button" className="button-secondary" onClick={onCancel}>キャンセル</button><button className="button-primary" disabled={busy}>{busy ? "保存中…" : "変更を保存"}</button></div></form>;
+}

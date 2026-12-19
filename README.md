@@ -147,7 +147,11 @@ Northstar Solutionsの7部署・架空社員24名・社内システム12件をRo
 
 ### 第7段階：Room別の社内管理UI
 
-Company WorkerにはRoom別の会社マスター、部署、社員、顧客、契約、請求、IT資産、サービス、インシデント、監査ログを管理するAPIと画面があります。ゲームRoomのプレイヤートークンで認可し、すべての業務レコードをRoom IDで分離します。
+Company WorkerにはRoom別の会社マスター、部署、社員、顧客、契約、請求、IT資産、サービス、インシデント、監査ログを管理するAPIと画面があります。社内アカウントのHttpOnlyセッションCookieで認証し、すべての業務レコードをRoom IDで分離します。初回は初期設定キーで管理者を作り、管理者が社員アカウントと役割（人事・経理・営業・運用・監査）を登録します。権限は画面とAPIの両方で検証します。
+
+Company WorkerのHTTPルーティングはHonoを使います。ルートと認証middlewareを `company-worker/src/app.ts`、`features/*/routes.ts`、`middleware/` に分け、業務処理は各featureの `service.ts` に置きます。Queue、Durable Object、シミュレーション、システム定義はHTTPルートから分離しています。
+
+Company Frontendは `src/app/` にアプリ構成、`src/features/` に画面機能、`src/shared/` に共通APIクライアントを置きます。アプリ名と重なる `src/company/` フォルダーは設けません。
 
 ### ローカル起動
 
@@ -164,6 +168,8 @@ COMPANY_INTERNAL_TOKEN=local-company-token
 ```text
 INTERNAL_TOKEN=local-company-token
 MONITORING_INTERNAL_TOKEN=local-monitoring-token
+COMPANY_BOOTSTRAP_KEY=local-only-change-this-key
+COMPANY_DEMO_ACCOUNTS=true
 ```
 
 `monitoring-worker/.dev.vars`:
@@ -194,6 +200,7 @@ npx wrangler secret put INTERNAL_TOKEN --config monitoring-worker/wrangler.toml
 npm run deploy:monitoring
 npx wrangler secret put MONITORING_INTERNAL_TOKEN --config company-worker/wrangler.toml
 npx wrangler secret put INTERNAL_TOKEN --config company-worker/wrangler.toml
+npx wrangler secret put COMPANY_BOOTSTRAP_KEY --config company-worker/wrangler.toml
 npm run deploy:company
 npx wrangler secret put COMPANY_INTERNAL_TOKEN --config game-worker/wrangler.toml
 npm run deploy
@@ -201,13 +208,21 @@ npm run deploy
 
 本番用トークンにはローカル開発用の値を使わないでください。Queue等を作成済みの場合は作成コマンドを繰り返さず、Monitoring、Company、Game Workerの順にデプロイします。
 
+初期設定キーは本番環境用に生成した長いランダム値を設定し、社内の初期管理者だけに安全な方法で共有してください。Roomごとの初回登録後、そのRoomの初期設定画面は閉じます。管理者は社内ポータルの「アカウント管理」からアカウントを追加・停止できます。
+
+ローカルでログインデモアカウントを表示するには、`company-worker/.dev.vars` に `COMPANY_DEMO_ACCOUNTS=true` を設定します。サンプルアカウントはRoomごとに作成され、ローカル開発専用のフラグが無効な環境ではログインできず、一覧も表示されません。本番環境ではこのフラグを設定しないでください。
+
 ## 主なファイル
 
 - `frontend/` (`game_frontend`): 対戦画面と盤面から企業状態への影響の可視化
 - `company-frontend/` (`company_frontend`): Room別の会社業務を管理するReactアプリ
 - `game-worker/src/index.ts`: Game Worker API、Game Room DO
 - `game-worker/src/game.ts`: ゲーム状態とルール
-- `company-worker/src/index.ts`: Company Worker、Company DO、Queue consumer
+- `company-worker/src/index.ts`: Workerイベントの入口
+- `company-worker/src/app.ts`: HonoによるCompany HTTPルーティング
+- `company-worker/src/features/`: 社内認証、業務API、監視、シミュレーション
+- `company-worker/src/durable-objects/`, `src/queues/`, `src/systems/`: 永続状態、Queue処理、企業システム定義
+- `company-frontend/src/app/`, `src/features/`, `src/shared/`: 画面構成、機能別UI、共通API
 - `monitoring-worker/src/index.ts`: Monitoring API、D1/Analytics Engine/R2処理
 - `shared/`: Worker間イベントと企業状態の契約
 - `game-worker/wrangler.toml`, `company-worker/wrangler.toml`, `monitoring-worker/wrangler.toml`: Worker別設定

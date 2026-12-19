@@ -1,0 +1,4 @@
+import type { Row } from "../business-resources/config";
+export function AuditView({ items }: { items: Row[] }) {
+  return <div className="audit-view"><div className="list-toolbar"><div><span>ACTIVITY HISTORY</span><strong>{items.length} 件の操作</strong></div><span className="audit-retention">記録された操作履歴</span></div><div className="audit-list">{items.length ? items.map((row) => <article key={String(row.id)}><span className="audit-icon">↗</span><div><strong>{String(row.action ?? "操作")}</strong><small>{String(row.entity_type ?? "項目")}　/　{String(row.entity_id ?? "—")}</small></div><div className="audit-meta"><b>{String(row.actor ?? "システム")}</b><time>{String(row.occurred_at ?? "")}</time></div></article>) : <div className="empty-state"><span>≡</span><h3>監査ログはまだありません</h3><p>業務データへの操作履歴がここに表示されます。</p></div>}</div><p className="audit-footnote">監査ログは操作の透明性を保つために自動で記録されます。</p></div>;
+}

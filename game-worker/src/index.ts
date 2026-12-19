@@ -111,6 +111,19 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type" } })
     try {
       if (url.pathname === "/" && request.method === "GET") return new Response("Cracker vs Company Server is Running!")
+      if (url.pathname.startsWith("/company-api/")) {
+        const browserOrigin = request.headers.get("Origin")
+        const loopback = url.hostname === "127.0.0.1" || url.hostname === "localhost"
+        const localCompanyFrontendOrigin = browserOrigin === "http://127.0.0.1:5174" || browserOrigin === "http://localhost:5174"
+        if (request.method !== "GET" && request.method !== "HEAD" && browserOrigin && browserOrigin !== url.origin && !(loopback && localCompanyFrontendOrigin)) {
+          return json({ error: "リクエスト元を確認できません" }, 403)
+        }
+        const target = new Request(`https://company.internal${url.pathname}${url.search}`, request)
+        const headers = new Headers(target.headers)
+        headers.set("X-Company-Internal-Token", env.COMPANY_INTERNAL_TOKEN)
+        headers.set("X-Company-Forwarded-Origin", browserOrigin ?? url.origin)
+        return env.COMPANY.fetch(new Request(target, { headers }))
+      }
       if (/^\/rooms\/[A-Z0-9]{6}\/virtual_company(?:\/.*)?$/i.test(url.pathname)) {
         return env.COMPANY.fetch(new Request(`https://company.internal${url.pathname}${url.search}`, request))
       }

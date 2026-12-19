@@ -1,5 +1,5 @@
-import type { CompanyPieceKind, GameEvent } from "../../shared/company-events"
-import type { CompanySimulationTrace, CompanyState, NodeStatus } from "../../shared/company-state"
+import type { CompanyPieceKind, GameEvent } from "../../../../shared/company-events"
+import type { CompanySimulationTrace, CompanyState, NodeStatus } from "../../../../shared/company-state"
 
 const PIECE_KINDS: CompanyPieceKind[] = [
   "Distributed", "Anonymous", "Attack", "DDoS", "Trojan",
