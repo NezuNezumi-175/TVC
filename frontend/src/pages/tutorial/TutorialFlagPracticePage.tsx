@@ -1,16 +1,12 @@
-import { useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  applyGameMessage,
-  gameView,
-  newGame,
-} from "../../../../worker/src/game";
-import type { Coord, Game, Side } from "../../../../worker/src/game";
-import { PIECES } from "../../../../worker/src/pieces";
-import HexBoard from "../../features/hex-board/hexBoard";
-import type { PieceKind } from "../../types/hexGame";
-import { generateAllCoords } from "../../features/hex-board/hexMath";
-import "./TutorialPage.css";
+import { useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { applyGameMessage, gameView, newGame } from '../../../../game-worker/src/game'
+import type { Coord, Game, Side } from '../../../../game-worker/src/game'
+import { PIECES } from '../../../../game-worker/src/pieces'
+import HexBoard from '../../features/hex-board/hexBoard'
+import type { PieceKind } from '../../types/hexGame'
+import { generateAllCoords } from '../../features/hex-board/hexMath'
+import './TutorialPage.css'
 
 const DEFAULT_ATTACKER: Coord = { q: 5, r: 0 };
 const DEFAULT_BACKUPS: Coord[] = [

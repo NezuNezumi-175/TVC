@@ -3,3 +3,7 @@ node_modules/
 .wrangler/
 .dev.vars
 backend/target/
+identity-worker/.venv/
+identity-worker/.venv-workers/
+__pycache__/
+*.py[cod]

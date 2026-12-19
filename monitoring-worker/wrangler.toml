@@ -1,0 +1,22 @@
+name = "cracker-vs-company-monitoring"
+main = "src/index.ts"
+compatibility_date = "2026-12-18"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cracker-vs-company-monitoring"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[analytics_engine_datasets]]
+binding = "METRICS"
+dataset = "cracker_vs_company_metrics"
+
+[[r2_buckets]]
+binding = "ARCHIVE"
+bucket_name = "cvc-company-archive"
+
+[observability]
+enabled = true

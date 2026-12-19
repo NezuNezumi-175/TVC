@@ -99,6 +99,7 @@ interface HexGameScreenProps {
   mySide: Side;
   game: GameView;
   onGameUpdate: (game: GameView) => void;
+  onOpenCompany: () => void;
 }
 
 export default function HexGameScreen({
@@ -107,6 +108,7 @@ export default function HexGameScreen({
   mySide,
   game,
   onGameUpdate,
+  onOpenCompany,
 }: HexGameScreenProps) {
   const [selectedPiece, setSelectedPiece] = useState<PieceKind | null>(null);
   const [selectedCoord, setSelectedCoord] = useState<Coord | null>(null);
@@ -290,6 +292,9 @@ export default function HexGameScreen({
               ))}
             </div>
             </div>
+            <button type="button" onClick={onOpenCompany} style={{ marginLeft: "auto", padding: "9px 12px", borderRadius: "8px", border: "1px solid #475569", background: "#1e293b", color: "#e2e8f0", cursor: "pointer", whiteSpace: "nowrap" }}>
+              企業インフラ
+            </button>
           </div>
 
           <HexBoard

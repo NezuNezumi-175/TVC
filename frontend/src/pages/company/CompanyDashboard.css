@@ -1,0 +1,45 @@
+.company-dashboard { min-height: 100vh; padding: clamp(20px, 4vw, 52px); color: #e6edf8; background: #0b1220; }
+.company-header { max-width: 1200px; margin: 0 auto 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.company-header h1 { margin: 4px 0; font-size: clamp(26px, 4vw, 42px); }
+.company-header a { color: #9bd7ff; border: 1px solid #38506a; border-radius: 8px; padding: 10px 14px; text-decoration: none; }
+.company-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.company-eyebrow { margin: 0; color: #8bb7d7; font-size: 12px; letter-spacing: .12em; }
+.company-data-note,.company-error { max-width: 1200px; margin: 0 auto 20px; padding: 12px 16px; border-radius: 8px; background: #172337; color: #c4d1df; }
+.company-error { color: #ffd0d0; background: #4b1f2a; }
+.company-summary,.company-network { max-width: 1200px; margin: 0 auto 20px; }
+.company-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; }
+.company-summary article,.company-node { padding: 16px; border: 1px solid #26364c; border-radius: 10px; background: #111c2d; }
+.company-summary article { display: grid; gap: 8px; color: #aebdd0; }
+.company-summary strong { color: #fff; font-size: 23px; }
+.company-network h2 { margin: 28px 0 14px; }
+.company-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.company-links span { color: #aac3da; padding: 6px 9px; border: 1px solid #253b50; border-radius: 999px; font-size: 12px; }
+.company-nodes { display: grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap: 12px; }
+.company-node-heading,.company-meter-label { display: flex; justify-content: space-between; gap: 10px; }
+.company-node-heading { min-height: 44px; align-items: flex-start; }
+.company-node-heading span { color: #72e0ae; font-size: 12px; white-space: nowrap; }
+.company-node.is-degraded .company-node-heading span { color: #ffca72; }
+.company-node.is-offline .company-node-heading span,.company-node.is-compromised .company-node-heading span { color: #ff8585; }
+.company-meter-label { margin: 12px 0 5px; color: #9fb0c4; font-size: 12px; }
+.company-meter-label b { color: #dce9f8; }
+.company-meter { height: 6px; overflow: hidden; border-radius: 99px; background: #26364a; }
+.company-meter span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#28c7ad,#8fe08d); }
+.company-events { display: grid; gap: 8px; }
+.company-events article { display: grid; grid-template-columns: 84px minmax(100px,1fr) minmax(90px,auto) auto; gap: 12px; align-items: center; padding: 12px; border: 1px solid #26364c; border-radius: 8px; background: #111c2d; color: #b6c6d9; font-size: 13px; }
+.company-severity { font-weight: 700; color: #9bd7ff; }
+.severity-high,.severity-critical,.severity-error { color: #ff8585; }
+.severity-medium,.severity-warn { color: #ffca72; }
+.company-events time { color: #8293a8; white-space: nowrap; }
+.company-log-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+.company-log-filters label { display: grid; gap: 5px; color: #aebdd0; font-size: 12px; }
+.company-log-filters input,.company-log-filters select { min-width: 170px; padding: 8px 10px; border: 1px solid #38506a; border-radius: 6px; background: #111c2d; color: #e6edf8; }
+.company-log-filters button { align-self: end; padding: 9px 14px; border: 1px solid #38506a; border-radius: 6px; background: #1d4562; color: #f3f9ff; cursor: pointer; }
+.company-piece-counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.company-piece-counts span { padding: 7px 10px; border: 1px solid #2c4056; border-radius: 7px; background: #111c2d; color: #aebdd0; font-size: 12px; }
+.company-piece-counts b { color: #fff; }
+.company-rule-table { overflow-x: auto; border: 1px solid #26364c; border-radius: 8px; }
+.company-rule-row { display: grid; grid-template-columns: minmax(160px,1.5fr) repeat(4,minmax(78px,1fr)); gap: 10px; align-items: center; min-width: 580px; padding: 10px 12px; border-bottom: 1px solid #26364c; color: #b8c9db; font-size: 13px; }
+.company-rule-row:last-child { border-bottom: 0; }
+.company-rule-head { background: #17263a; color: #8fa5bc; font-size: 11px; }
+.company-rule-row b { color: #e7f4ff; }
+@media (max-width: 650px) { .company-header { align-items: flex-start; flex-direction: column; } .company-events article { grid-template-columns: 72px 1fr; } .company-events time { grid-column: 2; } }

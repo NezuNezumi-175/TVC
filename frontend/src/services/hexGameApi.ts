@@ -5,6 +5,45 @@ import type {
   RoomSessionResponse,
 } from "../types/hexGame";
 
+export interface CompanyNode {
+  id: string; name: string; type: string;
+  status: "online" | "degraded" | "offline" | "maintenance" | "compromised";
+  healthScore: number; availability: number; simulatedLoad: number; simulatedCapacity: number; lastUpdated: number;
+}
+export interface CompanyConnection {
+  id: string; sourceNodeId: string; targetNodeId: string;
+  status: "active" | "degraded" | "blocked"; simulatedLatency: number; simulatedTraffic: number;
+}
+export interface CompanySnapshot {
+  schemaVersion: 1; roomId: string; matchId: string | null; lastSequence: number;
+  nodes: CompanyNode[]; connections: CompanyConnection[];
+  incidents: Array<{ id: string; title: string; severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"; status: "OPEN" | "RESOLVED"; nodeId: string; createdAt: number; resolvedAt?: number }>;
+  logs: Array<{ id: string; timestamp: number; level: "INFO" | "WARN" | "ERROR"; source: string; category: string; message: string; eventId: string; dataOrigin: "simulation" }>;
+  database: { users: number; orders: number; documents: number; eventHistory: number };
+  runtime: { responseTimeMs: number; dataOrigin: "runtime" };
+  lastSimulation: null | {
+    rulesVersion: 1; eventId: string; turn: number; pieceCounts: Record<string, number>;
+    coreHits: number; backupCount: number;
+    nodes: Array<{ nodeId: string; pressure: number; mitigation: number; load: number; status: string }>;
+  };
+  createdAt: number; updatedAt: number;
+}
+export interface CompanyLog {
+  id: string; eventId: string; category: string; level: "INFO" | "WARN" | "ERROR";
+  message: string; timestamp: number; matchId: string; dataOrigin: "simulation";
+}
+
+export function getCompanySnapshot(roomId: string, playerToken: string): Promise<CompanySnapshot> {
+  const id = encodeURIComponent(roomId.toUpperCase());
+  return request<CompanySnapshot>(`/api/rooms/${id}/company?token=${encodeURIComponent(playerToken)}`);
+}
+
+export function getCompanyLogs(roomId: string, playerToken: string, filters: { level?: string; category?: string; q?: string } = {}): Promise<{ logs: CompanyLog[] }> {
+  const params = new URLSearchParams({ token: playerToken });
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+  return request<{ logs: CompanyLog[] }>(`/api/rooms/${encodeURIComponent(roomId.toUpperCase())}/company/logs?${params.toString()}`);
+}
+
 const DEFAULT_API_BASE_URL = import.meta.env.DEV
   ? "http://127.0.0.1:8787"
   : window.location.origin;

@@ -87,6 +87,9 @@ export default function ResultPage() {
               <div><dt>コアサーバーへの攻撃</dt><dd>{result.coreHits !== undefined ? `${result.coreHits}回` : '—'}</dd></div>
               <div><dt>部屋番号</dt><dd>{result.roomId ?? '—'}</dd></div>
             </dl>
+            {result.roomId && result.playerToken && <button className="manual-button create-button" onClick={() => navigate(`/room/${encodeURIComponent(result.roomId!)}/company`)}>
+              <span>企業インフラの記録を見る</span><span className="button-arrow">→</span>
+            </button>}
             <button className="manual-button create-button" onClick={() => void returnToLobby()} disabled={loading}>
               <span>{loading ? 'RETURNING TO LOBBY...' : 'ロビーへ戻る'}</span>
               <span className="button-arrow">→</span>
