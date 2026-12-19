@@ -1,0 +1,27 @@
+name = "cracker-vs-company-simulation"
+main = "src/index.ts"
+compatibility_date = "2026-12-18"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "COMPANIES"
+class_name = "CompanyObject"
+
+[[services]]
+binding = "MONITORING"
+service = "cracker-vs-company-monitoring"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CompanyObject"]
+
+[[queues.consumers]]
+queue = "cvc-company-events"
+max_batch_size = 20
+max_batch_timeout = 5
+max_retries = 5
+dead_letter_queue = "cvc-company-events-dlq"
+
+[observability]
+enabled = true

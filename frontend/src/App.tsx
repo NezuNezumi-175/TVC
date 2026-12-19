@@ -16,6 +16,7 @@ import TutorialAttackerPiecesPage from './pages/tutorial/TutorialAttackerPiecesP
 import TutorialCompanyPiecesPage from './pages/tutorial/TutorialCompanyPiecesPage'
 import TutorialPracticePage from './pages/tutorial/TutorialPracticePage'
 import TutorialFlagPracticePage from './pages/tutorial/TutorialFlagPracticePage'
+import CompanyDashboard from './pages/company/CompanyDashboard'
 
 import './styles/global.css'
 import './styles/header.css'
@@ -42,6 +43,7 @@ function App() {
         <Route path="/result" element={<ResultPage />} />
         <Route path="/lobby" element={<LobbyPage />} />
         <Route path="/room/:roomId" element={<RoomPage />} />
+        <Route path="/room/:roomId/company" element={<CompanyDashboard />} />
       </Routes>
     </BrowserRouter>
   )

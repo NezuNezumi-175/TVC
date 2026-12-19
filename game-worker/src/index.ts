@@ -1,10 +1,15 @@
 import { applyGameMessage, gameSummary, gameView, newGame, parseGame } from "./game"
+import { sideOf } from "./pieces"
 import { DurableObject } from "cloudflare:workers"
+import type { GameEvent } from "../../shared/company-events"
 
 export interface Env {
   DB: D1Database
   ROOMS: DurableObjectNamespace<RoomObject>
   ASSETS: Fetcher
+  COMPANY: Fetcher
+  COMPANY_EVENTS: Queue<GameEvent>
+  COMPANY_INTERNAL_TOKEN: string
 }
 
 type Room = {
@@ -33,6 +38,18 @@ function view(room: Room) {
     guest_joined: room.guest_token !== null, started: room.started,
     host_rematch_ready: room.host_rematch_ready, guest_rematch_ready: room.guest_rematch_ready,
     game: game ? gameSummary(parseGame(room.game_state)) : null,
+  }
+}
+
+function companyPayload(game: ReturnType<typeof parseGame>, winner?: string) {
+  const pieces = game.board.tiles.flatMap((tile) => tile.piece ? [sideOf(tile.piece)] : [])
+  return {
+    turn: game.turn,
+    attackerPieces: pieces.filter((side) => side === "Attacker").length,
+    defenderPieces: pieces.filter((side) => side === "Defender").length,
+    coreHits: game.core_hits,
+    backupCount: game.board.tiles.filter((tile) => tile.piece === "Backup").length,
+    winner,
   }
 }
 
@@ -88,7 +105,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type" } })
     try {
       if (url.pathname === "/" && request.method === "GET") return new Response("Cracker vs Company Server is Running!")
-      const match = url.pathname.match(/^\/api\/rooms(?:\/([A-Z0-9]{6})(?:\/(join|ready|start|rematch|leave|game|ws|game\/action))?)?$/i)
+      const match = url.pathname.match(/^\/api\/rooms(?:\/([A-Z0-9]{6})(?:\/(join|ready|start|rematch|leave|game|ws|game\/action|company|company\/logs|company\/incidents))?)?$/i)
       if (!match) return url.pathname.startsWith("/api/") ? json({ error: "Not found" }, 404) : env.ASSETS.fetch(request)
       const [, rawId, action] = match
       const id = rawId?.toUpperCase()
@@ -163,6 +180,18 @@ export class RoomObject extends DurableObject<Env> {
       return error instanceof HttpError ? json({ error: error.message }, error.status) : json({ error: "Internal server error" }, 500)
     }
     try {
+      if (operation === "company" || operation === "company/logs" || operation === "company/incidents") {
+        if (request.method !== "GET") throw new HttpError(405, "Method not allowed")
+        const token = url.searchParams.get("token")
+        if (token !== room.host_token && token !== room.guest_token) throw new HttpError(401, "Invalid player token")
+        const filters = new URLSearchParams(url.searchParams)
+        filters.delete("token")
+        const suffix = operation === "company" ? "" : operation.slice("company".length)
+        return this.env.COMPANY.fetch(`https://company.internal/internal/rooms/${roomId}${suffix}?${filters.toString()}`, {
+          headers: { "X-Company-Internal-Token": this.env.COMPANY_INTERNAL_TOKEN },
+        })
+      }
+      let publishMatchStarted = false
       if (operation === "room" && request.method === "GET") return json(view(room))
       if (operation === "join" && request.method === "POST") {
         if (room.started) throw new HttpError(409, "Game has already started")
@@ -196,25 +225,37 @@ export class RoomObject extends DurableObject<Env> {
         if (!room.guest_token || !room.host_ready || !room.guest_ready) throw new HttpError(409, "Both players must be ready")
         room.started = true
         room.game_state = newGame()
+        await this.ctx.storage.put("companyMatchId", crypto.randomUUID())
+        publishMatchStarted = true
       } else if (operation === "rematch") {
         if (!room.game_state || !parseGame(room.game_state).winner) throw new HttpError(409, "Game has not ended")
         if (side === "host") room.host_rematch_ready = Boolean(body.ready); else room.guest_rematch_ready = Boolean(body.ready)
         if (room.host_rematch_ready && room.guest_rematch_ready) {
           room.game_state = newGame()
           room.host_rematch_ready = room.guest_rematch_ready = false
+          await this.ctx.storage.put("companyMatchId", crypto.randomUUID())
+          publishMatchStarted = true
         }
       } else if (operation === "game/action") {
         if (!room.game_state) throw new HttpError(409, "Game has not started")
         if (!body.message || typeof body.message !== "object" || Array.isArray(body.message)) throw new HttpError(400, "Invalid game action")
         const game = structuredClone(parseGame(room.game_state))
+        const previousPhase = game.phase
+        const previousTurn = game.turn
         const playerSide = side === "host" ? "Attacker" : "Defender"
         const gameView = applyGameMessage(game, playerSide, body.message as Record<string, unknown>)
         room.game_state = game
         await this.save(room)
+        if (game.turn !== previousTurn || game.winner) {
+          await this.publishCompanyEvent(game.winner ? "MATCH_ENDED" : "TURN_COMPLETED", room, companyPayload(game, game.winner ?? undefined))
+        } else if (body.message.type === "confirm" && game.phase !== previousPhase) {
+          await this.publishCompanyEvent("BOARD_STATE_CONFIRMED", room, companyPayload(game))
+        }
         this.broadcast(view(room))
         return json(gameView)
       } else throw new HttpError(404, "Not found")
       await this.save(room)
+      if (publishMatchStarted) await this.publishCompanyEvent("MATCH_STARTED", room, { turn: 1 })
       this.broadcast(view(room))
       return json(view(room))
     } catch (error) {
@@ -226,6 +267,7 @@ export class RoomObject extends DurableObject<Env> {
   async webSocketMessage(_socket: WebSocket, _message: string | ArrayBuffer) {}
   async webSocketClose(_socket: WebSocket, _code: number, _reason: string, _wasClean: boolean) {}
   async webSocketError(socket: WebSocket) { socket.close(1011, "WebSocket error") }
+  async alarm() { await this.flushCompanyOutbox() }
 
   private async room(id: string): Promise<Room> {
     const room = await loadRoom(this.env, id)
@@ -237,6 +279,44 @@ export class RoomObject extends DurableObject<Env> {
       .bind(room.guest_token, +room.host_ready, +room.guest_ready, +room.started, +room.host_rematch_ready, +room.guest_rematch_ready, room.game_state ? JSON.stringify(room.game_state) : null, room.room_id).run()
     if (saved.meta.changes === 0) throw new HttpError(404, "Room not found")
     await this.ctx.storage.put("room", room)
+  }
+  private async publishCompanyEvent(
+    type: GameEvent["type"],
+    room: Room,
+    payload: GameEvent["payload"],
+  ) {
+    try {
+      const matchId = await this.ctx.storage.get<string>("companyMatchId")
+      if (!matchId) return
+      const sequence = (await this.ctx.storage.get<number>("companyEventSequence")) ?? 0
+      const outbox = (await this.ctx.storage.get<GameEvent[]>("companyEventOutbox")) ?? []
+      const event: GameEvent = {
+        eventId: `${matchId}:${sequence + outbox.length + 1}`, roomId: room.room_id, matchId,
+        sequence: sequence + outbox.length + 1, type, timestamp: Date.now(), payload,
+      }
+      await this.ctx.storage.put("companyEventOutbox", [...outbox, event])
+      await this.flushCompanyOutbox()
+    } catch (error) {
+      console.error("company.event.publish_failed", { roomId: room.room_id, type, error })
+    }
+  }
+  private async flushCompanyOutbox() {
+    const outbox = (await this.ctx.storage.get<GameEvent[]>("companyEventOutbox")) ?? []
+    while (outbox.length) {
+      const event = outbox[0]
+      try {
+        await this.env.COMPANY_EVENTS.send(event)
+        const sequence = (await this.ctx.storage.get<number>("companyEventSequence")) ?? 0
+        await this.ctx.storage.put("companyEventSequence", Math.max(sequence, event.sequence))
+        outbox.shift()
+        await this.ctx.storage.put("companyEventOutbox", outbox)
+      } catch (error) {
+        console.error("company.event.publish_failed", { roomId: event.roomId, type: event.type, error })
+        await this.ctx.storage.setAlarm(Date.now() + 5000)
+        return
+      }
+    }
+    await this.ctx.storage.deleteAlarm()
   }
   private broadcast(data: unknown) {
     const payload = JSON.stringify(data)

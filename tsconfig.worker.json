@@ -8,6 +8,6 @@
     "skipLibCheck": true,
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["worker/src/**/*.ts", "worker-configuration.d.ts"],
-  "exclude": ["worker/src/**/*.test.ts"]
+  "include": ["game-worker/src/**/*.ts", "company-worker/src/**/*.ts", "monitoring-worker/src/**/*.ts", "shared/**/*.ts", "worker-configuration.d.ts"],
+  "exclude": ["game-worker/src/**/*.test.ts"]
 }

@@ -4,11 +4,11 @@
 interface __BaseEnv_Env {
 	DB: D1Database;
 	ASSETS: Fetcher;
-	ROOMS: DurableObjectNamespace<import("./worker/src/index").RoomObject>;
+	ROOMS: DurableObjectNamespace<import("./game-worker/src/index").RoomObject>;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
-		mainModule: typeof import("./worker/src/index");
+		mainModule: typeof import("./game-worker/src/index");
 		durableNamespaces: "RoomObject";
 	}
 	interface Env extends __BaseEnv_Env {}

@@ -324,6 +324,7 @@ export default function RoomPage() {
         mySide={mySide}
         game={game}
         onGameUpdate={setGame}
+        onOpenCompany={() => navigate(`/room/${encodeURIComponent(room.room_id)}/company`)}
       />
     );
   }

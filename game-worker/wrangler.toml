@@ -1,10 +1,10 @@
 name = "cracker-vs-company"
-main = "worker/src/index.ts"
+main = "src/index.ts"
 compatibility_date = "2026-12-18"
 compatibility_flags = ["nodejs_compat"]
 
 [assets]
-directory = "./frontend/dist"
+directory = "../frontend/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 
@@ -12,11 +12,19 @@ not_found_handling = "single-page-application"
 binding = "DB"
 database_name = "cracker-vs-company"
 database_id = "489746f0-a448-4fe8-ac8d-459a13beb396"
-migrations_dir = "database/migrations"
+migrations_dir = "../database/migrations"
 
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "RoomObject"
+
+[[services]]
+binding = "COMPANY"
+service = "cracker-vs-company-simulation"
+
+[[queues.producers]]
+binding = "COMPANY_EVENTS"
+queue = "cvc-company-events"
 
 [[migrations]]
 tag = "v1"
