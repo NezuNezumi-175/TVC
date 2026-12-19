@@ -86,15 +86,15 @@
 .tutorial-board { display: block; width: 100%; height: auto; overflow: visible; }
 .tutorial-board g[role="button"] { cursor: pointer; outline: none; }
 .tutorial-hex { fill: #1e293b; stroke: #64748b; stroke-width: 1.5; transition: fill .18s, stroke .18s, filter .18s; }
-.tutorial-hex.is-outer { fill: #273544; stroke: #e2b95f; stroke-width: 2; }
-.tutorial-outer-tile .tutorial-hex { animation: tutorial-tile-glow 1.8s ease-in-out infinite alternate; }
+.tutorial-hex.is-outer { fill: #542d36; stroke: #fb7185; stroke-width: 2.5; }
+.tutorial-outer-tile .tutorial-hex { animation: tutorial-outer-glow 1.8s ease-in-out infinite alternate; }
 .tutorial-board g[role="button"]:hover .tutorial-hex { fill: #435365; stroke: #fff0bd; stroke-width: 3; }
 .tutorial-board g[role="button"]:focus-visible .tutorial-hex { stroke: #fff; stroke-width: 4; }
 .tutorial-hex.is-placed { fill: #583323; stroke: #ffb36b; stroke-width: 3; }
 .tutorial-hex.is-inner { fill: #263b40; stroke: #70c9a5; stroke-width: 1.8; }
-.tutorial-hex.is-piece-range { fill: #473b24; stroke: #e2b95f; stroke-width: 2.2; }
-.tutorial-piece-target .tutorial-hex { animation: tutorial-tile-glow 1.8s ease-in-out infinite alternate; }
-.tutorial-piece-target:hover .tutorial-hex { fill: #66512b; stroke: #fff0bd; stroke-width: 3.2; }
+.tutorial-hex.is-piece-range { fill: #57491f; stroke: #facc15; stroke-width: 2.5; }
+.tutorial-piece-target .tutorial-hex { animation: tutorial-placement-glow 1.8s ease-in-out infinite alternate; }
+.tutorial-piece-target:hover .tutorial-hex { fill: #74601f; stroke: #fef08a; stroke-width: 3.2; }
 .tutorial-inner-tile .tutorial-hex { animation: tutorial-inner-glow 1.8s ease-in-out infinite alternate; }
 .tutorial-board g.tutorial-inner-tile:hover .tutorial-hex { fill: #365f55; stroke: #c4ffe2; stroke-width: 3; }
 .tutorial-piece.tutorial-piece-attacker circle { fill: #f97316; }
@@ -118,6 +118,7 @@
 .tutorial-placement-card p { color: #c5ced5; line-height: 1.8; }
 .tutorial-outer-key { display: flex; align-items: center; gap: 9px; margin-top: 20px; color: #d8dee3; font-size: 13px; }
 .tutorial-outer-key i { width: 12px; height: 12px; border: 2px solid #e2b95f; border-radius: 50%; box-shadow: 0 0 10px rgb(226 185 95 / 48%); }
+.tutorial-placement-available-key i { border-color: #fda4af; background: #8f3548; box-shadow: 0 0 10px rgb(251 113 133 / 85%); }
 .tutorial-placement-reset { margin-top: 16px; padding: 8px 12px; border: 1px solid rgb(255 255 255 / 28%); border-radius: 3px; color: #fff; background: transparent; cursor: pointer; }
 .tutorial-placement-reset:hover { background: rgb(255 255 255 / 10%); }
 .tutorial-side-label-company { color: #8fe0bc; }
@@ -126,12 +127,20 @@
 .tutorial-piece-controls button:disabled { color: #cbd5e1; background: #253242; opacity: 1; cursor: default; }
 .tutorial-piece-controls span { margin-left: auto; color: #b9c3cb; font-size: 12px; }
 .tutorial-piece-card .tutorial-side-label { color: #f1d798; }
+.tutorial-company-piece-card .tutorial-side-label-company { color: #8fe0bc; }
 .tutorial-place-prompt { padding: 10px 12px; border-left: 2px solid #e2b95f; background: rgb(226 185 95 / 8%); color: #f1d798 !important; font-size: 13px; }
 .tutorial-effect-panel { margin-top: 18px; padding-top: 15px; border-top: 1px solid rgb(255 255 255 / 14%); }
 .tutorial-effect-panel > strong { color: #f1d798; font-size: 13px; }
 .tutorial-effect-panel > p { margin: 8px 0 0; }
+.tutorial-synergy-note { display: grid; gap: 6px; margin-top: 12px; padding: 10px 12px; border: 1px solid rgb(103 232 249 / 35%); border-radius: 6px; color: #cbd5e1; background: rgb(8 47 73 / 40%); font-size: 12px; line-height: 1.65; }
+.tutorial-synergy-note b { color: #67e8f9; }
+.tutorial-synergy-definition { color: #e2e8f0; }
+.tutorial-marker-description { margin-top: 14px !important; padding: 10px 12px; border-left: 2px solid #84cc16; background: rgb(132 204 22 / 8%); font-size: 13px; }
+.tutorial-marker-description b { color: #bef264; }
 .tutorial-next-piece,
 .tutorial-effect-button { margin-top: 16px; padding: 10px 13px; border: 1px solid rgb(226 185 95 / 70%); border-radius: 4px; color: #fff; background: rgb(226 185 95 / 14%); cursor: pointer; }
+.tutorial-skip-piece { display: block; margin-top: 12px; padding: 8px 0; border: 0; color: #aebac4; background: transparent; cursor: pointer; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.tutorial-skip-piece:hover { color: #f1d798; }
 .tutorial-next-piece:hover,
 .tutorial-effect-button:hover { background: rgb(226 185 95 / 24%); }
 .tutorial-next-piece span { margin-left: 7px; color: #e2b95f; }
@@ -146,7 +155,29 @@
 .tutorial-attack-value { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 12px; border: 1px solid rgb(248 113 113 / 38%); border-radius: 4px; background: rgb(127 29 29 / 18%); color: #fecaca; font-size: 13px; }
 .tutorial-attack-value b { font-size: 21px; }
 
-@keyframes tutorial-tile-glow { from { filter: drop-shadow(0 0 1px rgb(226 185 95 / 20%)); } to { filter: drop-shadow(0 0 5px rgb(226 185 95 / 74%)); } }
+.tutorial-practice-content { max-width: 1240px; }
+.tutorial-practice-status { display: flex; flex-wrap: wrap; gap: 12px; margin: -14px 0 24px; }
+.tutorial-practice-status span { padding: 9px 13px; border: 1px solid rgb(255 255 255 / 14%); border-radius: 4px; color: #c5ced5; background: rgb(255 255 255 / 4%); font-size: 13px; }
+.tutorial-practice-status b { margin-left: 7px; color: #f1d798; }
+.tutorial-practice-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .8fr); align-items: start; gap: 24px; }
+.tutorial-practice-board { min-width: 0; padding: 12px; border: 1px solid rgb(255 255 255 / 12%); border-radius: 6px; background: rgb(5 12 18 / 38%); }
+.tutorial-practice-board > p { margin: 8px 4px 2px; color: #aebac4; font-size: 12px; line-height: 1.7; }
+.tutorial-practice-card { padding: 22px; }
+.tutorial-practice-card h2 { margin-bottom: 16px; }
+.tutorial-practice-pieces { display: flex; flex-wrap: wrap; gap: 8px; }
+.tutorial-practice-pieces button { padding: 8px 10px; border: 1px solid #64748b; border-radius: 4px; color: #dbe4eb; background: #253242; cursor: pointer; }
+.tutorial-practice-pieces button:hover,
+.tutorial-practice-pieces button.is-selected { border-color: #facc15; color: #fff3b0; background: rgb(250 204 21 / 13%); }
+.tutorial-practice-card .tutorial-practice-message { padding: 10px 12px; border-left: 2px solid #e2b95f; background: rgb(226 185 95 / 8%); color: #f1d798; font-size: 13px; }
+.tutorial-flag-count-note { margin: 16px 0; padding: 13px 14px; border: 1px solid rgb(226 185 95 / 34%); border-radius: 4px; background: rgb(226 185 95 / 7%); }
+.tutorial-flag-count-note strong { color: #f1d798; font-size: 14px; }
+.tutorial-flag-count-note p { margin: 8px 0 0; color: #c5ced5; font-size: 13px; line-height: 1.75; }
+.tutorial-practice-complete { max-width: 720px; margin-top: 26px; padding: 24px; border: 1px solid rgb(134 239 172 / 32%); border-radius: 5px; background: rgb(134 239 172 / 6%); }
+.tutorial-practice-complete h2 { margin: 0 0 14px; color: #a7f3d0; }
+.tutorial-practice-complete p { color: #c5ced5; line-height: 1.8; }
+
+@keyframes tutorial-outer-glow { from { filter: drop-shadow(0 0 2px rgb(251 113 133 / 55%)); } to { filter: drop-shadow(0 0 8px rgb(251 113 133 / 100%)); } }
+@keyframes tutorial-placement-glow { from { filter: drop-shadow(0 0 1px rgb(250 204 21 / 30%)); } to { filter: drop-shadow(0 0 6px rgb(250 204 21 / 90%)); } }
 @keyframes tutorial-inner-glow { from { filter: drop-shadow(0 0 1px rgb(112 201 165 / 18%)); } to { filter: drop-shadow(0 0 5px rgb(112 201 165 / 65%)); } }
 
 @media (max-width: 650px) {
@@ -160,13 +191,15 @@
   .tutorial-note { padding: 15px; }
   .tutorial-placement-layout { grid-template-columns: 1fr; gap: 14px; }
   .tutorial-piece-layout { grid-template-columns: 1fr; }
+  .tutorial-practice-layout { grid-template-columns: 1fr; gap: 14px; }
   .tutorial-placement-card { padding: 18px; }
   .tutorial-board-wrap { padding: 4px; }
+  .tutorial-practice-board { padding: 4px; }
   .tutorial-piece-controls span { flex-basis: 100%; margin-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tutorial-outer-tile .tutorial-hex,
-  .tutorial-inner-tile .tutorial-hex { animation: none; }
+  .tutorial-inner-tile .tutorial-hex,
   .tutorial-piece-target .tutorial-hex { animation: none; }
 }

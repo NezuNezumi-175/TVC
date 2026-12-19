@@ -23,7 +23,6 @@ export default function TutorialInitialScanPage() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const isCompany = searchParams.get('side') === 'company'
-  const side = isCompany ? 'company' : 'cracker'
   const routeState = location.state as { attackerCoord?: Coord; backups?: Coord[] } | null
   const attackerCoord = routeState?.attackerCoord ?? DEFAULT_ATTACKER
   const backups = routeState?.backups ?? DEFAULT_BACKUPS
@@ -91,9 +90,11 @@ export default function TutorialInitialScanPage() {
         </div>
         <footer className="tutorial-footer">
           <span>05　初期探知</span>
-          <button type="button" onClick={() => isCompany ? navigate(`/tutorial/flow?side=${side}`) : navigate('/tutorial/cracker/pieces', { state: { attackerCoord, backups } })}>
+          <button type="button" onClick={() => isCompany
+            ? navigate('/tutorial/company/pieces', { state: { attackerCoord, backups } })
+            : navigate('/tutorial/cracker/pieces', { state: { attackerCoord, backups } })}>
             {isCompany
-              ? scans.length >= 3 ? '探知結果を確認して目次へ' : 'この手順を飛ばす'
+              ? scans.length >= 3 ? '次へ：カンパニー側の駒を配置' : '探知を飛ばして駒の配置へ'
               : scans.length >= 3 ? '次へ：クラッカー側の駒を配置' : '探知を飛ばして駒の配置へ'} <span aria-hidden="true">→</span>
           </button>
         </footer>

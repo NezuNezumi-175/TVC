@@ -10,6 +10,7 @@ export default function TutorialAttackerPlacementPage() {
   const navigate = useNavigate()
   const [placed, setPlaced] = useState<Coord | null>(null)
   const coords = generateAllCoords()
+  const outerCount = coords.filter((coord) => isOuterRing(coord)).length
 
   return (
     <main className="tutorial-page">
@@ -56,7 +57,7 @@ export default function TutorialAttackerPlacementPage() {
             <span className="tutorial-side-label">ATTACKER　/　DISTRIBUTED</span>
             <h2>{placed ? '配置できました' : '外周のマスを選ぶ'}</h2>
             <p>{placed ? '分散駒が盤面の外周に置かれました。実際の対戦でも、最初の駒は外周から選びます。' : '外側で光っているマスなら、どこを選んでも大丈夫です。盤の中央や内側には置けません。'}</p>
-            <div className="tutorial-outer-key"><i aria-hidden="true" /> 配置できる外周</div>
+            {!placed && <div className="tutorial-outer-key tutorial-placement-available-key"><i aria-hidden="true" /> 赤く光る外周 {outerCount} マスから1つ選べます</div>}
             {placed && <button className="tutorial-placement-reset" type="button" onClick={() => setPlaced(null)}>置き直す</button>}
           </aside>
         </div>
