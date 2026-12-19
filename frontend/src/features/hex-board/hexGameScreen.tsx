@@ -17,6 +17,7 @@ const PIECE_OPTIONS: Record<Side, { kind: PieceKind; label: string }[]> = {
     { kind: "Distributed", label: "ワーム" },
     { kind: "Anonymous", label: "スパイウェア" },
     { kind: "Attack", label: "ランサムウェア" },
+    { kind: "DDoS", label: "DDoS" },
   ],
   Defender: [
     { kind: "Vpn", label: "EDR" },
@@ -187,10 +188,7 @@ export default function HexGameScreen({
             <br />
             <strong>核サーバー攻撃回数:</strong> {game.core_hits} / 3
             <br />
-            <strong>自分の攻撃回数:</strong>{" "}
-            {mySide === "Attacker"
-              ? (pieceCounts.Attack ?? 0)
-              : game.my_attack_count}
+            <strong>自分の攻撃回数:</strong> {game.my_attack_count}
             <br />
             <strong>残り配置数:</strong> {game.my_placements_left}
             <br />
@@ -245,7 +243,11 @@ export default function HexGameScreen({
                       cursor: "pointer",
                     }}
                   >
-                    {option.label} ({pieceCounts[option.kind] ?? 0})
+                    {option.label} (
+                    {option.kind === "DDoS"
+                      ? `${game.my_kinds_placed_total.DDoS ?? 0}/3`
+                      : (pieceCounts[option.kind] ?? 0)}
+                    )
                   </button>
                 ))}
               </div>

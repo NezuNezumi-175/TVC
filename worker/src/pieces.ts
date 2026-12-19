@@ -3,6 +3,7 @@ export type PieceKind =
   | "Distributed"
   | "Anonymous"
   | "Attack"
+  | "DDoS"
   | "Trojan"
   | "Vpn"
   | "Secure"
@@ -19,6 +20,7 @@ export type PieceSpec = {
   attackWeight: number;
   /** 1ターンに置ける数の上限（省略すると、駒の種類ごとの制限はない） */
   perTurnLimit?: number;
+  gameLimit?: number;
   cooldownTurns?: number;
 };
 
@@ -31,6 +33,13 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     range: "Adjacent",
     attackWeight: 1,
     perTurnLimit: 1,
+  },
+  DDoS: {
+    side: "Attacker",
+    range: "Adjacent",
+    attackWeight: 2,
+    perTurnLimit: 1,
+    gameLimit: 3,
   },
   Vpn: { side: "Defender", range: "Adjacent", attackWeight: 0 },
   Secure: {

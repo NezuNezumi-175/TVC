@@ -15,6 +15,7 @@ type ScanRecord = { turn: number; result: ScanResult };
 export type Game = {
   version: number;
   placed_kinds_this_turn: Partial<Record<PieceKind, number>>;
+  placed_kinds_total: Partial<Record<PieceKind, number>>;
   last_placed_turn: Partial<Record<PieceKind, number>>;
   board: { tiles: Tile[] };
   flags: { attacker: Coord[]; defender: Coord[] };
@@ -101,6 +102,7 @@ export function newGame(): Game {
   return {
     version: GAME_VERSION,
     placed_kinds_this_turn: {},
+    placed_kinds_total: {},
     last_placed_turn: {},
     board: {
       tiles: coords.map((c) => ({
@@ -168,6 +170,11 @@ export function gameView(g: Game, side: Side) {
     my_attack_count: attackCount(g, side),
     my_kinds_placed_this_turn: Object.fromEntries(
       Object.entries(g.placed_kinds_this_turn).filter(
+        ([k]) => sideOf(k as PieceKind) === side,
+      ),
+    ),
+    my_kinds_placed_total: Object.fromEntries(
+      Object.entries(g.placed_kinds_total).filter(
         ([k]) => sideOf(k as PieceKind) === side,
       ),
     ),
@@ -307,6 +314,11 @@ export function applyGameMessage(
         "この駒は1ターンに置ける数に達しています",
       );
       ensure(
+        spec.gameLimit === undefined ||
+          (g.placed_kinds_total[kind] ?? 0) < spec.gameLimit,
+        "この駒はゲーム中に置ける上限に達しています",
+      );
+      ensure(
         reachable(g, c, side, spec.range),
         spec.range === "TwoAway"
           ? "自分の陣営の駒から2マス先にしか置けません"
@@ -316,6 +328,7 @@ export function applyGameMessage(
       g.placed_this_turn[me]++;
       g.placed_kinds_this_turn[kind] =
         (g.placed_kinds_this_turn[kind] ?? 0) + 1;
+      g.placed_kinds_total[kind] = (g.placed_kinds_total[kind] ?? 0) + 1;
       g.last_placed_turn[kind] = g.turn;
       break;
     }
@@ -366,6 +379,7 @@ export function parseGame(raw: unknown): Game {
     "保存されたゲーム状態が不正です",
   );
   ensure(g.version === GAME_VERSION, "保存されたゲーム状態が不正です");
+  g.placed_kinds_total ??= {};
   ensure(
     [
       "AttackerStart",

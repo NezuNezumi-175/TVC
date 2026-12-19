@@ -4,6 +4,7 @@ export type PieceKind =
   | "Distributed"
   | "Anonymous"
   | "Attack"
+  | "DDoS"
   | "Vpn"
   | "Secure"
   | "AntiVirus"
@@ -52,6 +53,7 @@ export interface GameView {
   my_scans_remaining: number;
   my_scan_records: ScanRecord[];
   my_attack_count: number;
+  my_kinds_placed_total: Partial<Record<PieceKind, number>>;
   my_placements_left: number;
   waiting_for_opponent: boolean;
 }
@@ -101,6 +103,7 @@ export function sideOfPiece(kind: PieceKind): Side {
     case "Distributed":
     case "Anonymous":
     case "Attack":
+    case "DDoS":
       return "Attacker";
     case "Vpn":
     case "Secure":
