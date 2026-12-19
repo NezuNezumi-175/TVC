@@ -13,10 +13,9 @@ import TutorialAttackerPlacementPage from './pages/tutorial/TutorialAttackerPlac
 import TutorialCompanyPlacementPage from './pages/tutorial/TutorialCompanyPlacementPage'
 import TutorialInitialScanPage from './pages/tutorial/TutorialInitialScanPage'
 import TutorialAttackerPiecesPage from './pages/tutorial/TutorialAttackerPiecesPage'
-import TutorialCrackerFlaggingPage from './pages/tutorial/TutorialCrackerFlaggingPage'
 import TutorialCompanyPiecesPage from './pages/tutorial/TutorialCompanyPiecesPage'
-import TutorialFlagPracticePage from './pages/tutorial/TutorialFlagPracticePage'
 import TutorialPracticePage from './pages/tutorial/TutorialPracticePage'
+import TutorialFlagPracticePage from './pages/tutorial/TutorialFlagPracticePage'
 
 import './styles/global.css'
 import './styles/header.css'
@@ -36,7 +35,6 @@ function App() {
         <Route path="/tutorial/company/placement" element={<TutorialCompanyPlacementPage />} />
         <Route path="/tutorial/initial-scan" element={<TutorialInitialScanPage />} />
         <Route path="/tutorial/cracker/pieces" element={<TutorialAttackerPiecesPage />} />
-        <Route path="/tutorial/cracker/flagging" element={<TutorialCrackerFlaggingPage />} />
         <Route path="/tutorial/company/pieces" element={<TutorialCompanyPiecesPage />} />
         <Route path="/tutorial/flag-practice" element={<TutorialFlagPracticePage />} />
         <Route path="/tutorial/practice" element={<TutorialPracticePage />} />

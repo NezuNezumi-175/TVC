@@ -1,18 +1,16 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import type { AttackEvent, Coord, PieceKind } from '../../types/hexGame'
-import { generateAllCoords } from '../../features/hex-board/hexMath'
-import HexBoard from '../../features/hex-board/hexBoard'
-import { hexDistance, isSameCoord, makeTutorialBoard } from './tutorialBoard'
-import TutorialPhaseStrip from './TutorialPhaseStrip'
+import type { Coord, PieceKind } from '../../types/hexGame'
+import { axialToPixel, generateAllCoords, getBoardViewBox, hexPolygonPoints } from '../../features/hex-board/hexMath'
 import './TutorialPage.css'
 
+const HEX_RADIUS = 30
 const DEFAULT_ATTACKER: Coord = { q: 5, r: 0 }
-const DEFAULT_BACKUPS: Coord[] = [{ q: -2, r: 0 }, { q: 2, r: 0 }, { q: 0, r: -2 }]
 
 type PieceStep = {
   kind: PieceKind
   name: string
+  turn: number
   range: number
   rangeLabel: string
   description: string
@@ -20,46 +18,49 @@ type PieceStep = {
   synergy?: string
   short: string
   color: string
-  motif: string
 }
 
 const STEPS: PieceStep[] = [
   {
-    kind: 'Distributed', name: '分散駒（ワーム）', range: 1, rangeLabel: '自分の駒の隣',
+    kind: 'Distributed', name: '分散駒（ワーム）', turn: 1, range: 1, rangeLabel: '自分の駒の隣',
     description: '自分の駒に隣接して配置し、そこを新しい足場として攻撃側の配置範囲を広げる駒です。',
-    effect: '攻撃回数には加算されません。隣接する空きマスに自陣の駒を置く足場になり、次の駒を置ける場所を広げます。',
-    synergy: 'ランサムウェア→トロイの木馬と一直線に並べると＋2回。トロイの木馬→ランサムウェア→DDoSと並べると＋3回。', short: '分', color: '#f97316', motif: '🪱',
+    effect: '攻撃回数には加算されません。隣接する自分の駒を増やし、次の駒を置ける場所を広げます。',
+    synergy: 'ワーム→ランサムウェア→トロイの木馬を一直線に並べると＋2回。ワーム→トロイの木馬→ランサムウェア→DDoSなら＋3回。', short: '分', color: '#f97316',
   },
   {
-    kind: 'Anonymous', name: '匿名駒（スパイウェア）', range: 1, rangeLabel: '自分の駒の隣',
-    description: '正体を隠して活動するスパイウェアです。自分の駒に隣接するマスへ配置します。',
-    effect: '匿名駒の周辺をカンパニー側が初めて探知した1回だけ、駒数に含まれません。攻撃回数には加算されず、配置後にワームへ変えることもできます。',
-    synergy: 'トロイの木馬→ランサムウェアと一直線に並べると＋2回。', short: 'スパイ', color: '#a855f7', motif: '🕵️',
+    kind: 'Anonymous', name: '匿名駒（スパイウェア）', turn: 1, range: 1, rangeLabel: '自分の駒の隣',
+    description: '相手に正体を知られにくい駒です。自分の駒に隣接するマスへ配置します。',
+    effect: '匿名駒の周辺をカンパニー側が初めて探知した1回だけ、駒数に含まれません。攻撃回数には加算されません。',
+    synergy: 'スパイウェア→トロイの木馬→ランサムウェアを一直線に並べると＋2回。', short: '匿', color: '#a855f7',
   },
   {
-    kind: 'Attack', name: 'ランサムウェア', range: 1, rangeLabel: '自分の駒の隣',
+    kind: 'Attack', name: 'ランサムウェア', turn: 1, range: 1, rangeLabel: '自分の駒の隣',
     description: '相手の駒を攻撃する基本の攻撃駒です。自分の駒に隣接するマスへ置きます。',
-    effect: '1個につき攻撃回数が1増えます。攻撃が相手の駒に命中すると、その駒を破壊し、あったマスは次のターンの間だけ不動タイルになります。',
-    synergy: 'スパイウェア→トロイの木馬→ランサムウェア、またはワーム→ランサムウェア→トロイの木馬で一直線に並べると＋2回。ワーム→トロイの木馬→ランサムウェア→DDoSなら＋3回。', short: 'ランサム', color: '#ef4444', motif: '🔒',
+    effect: '攻撃回数に1回分加算されます。攻撃が相手の駒に命中すると、その駒を破壊し、あったマスは次のターンの間だけ不動タイルになります。',
+    synergy: 'スパイウェア→トロイの木馬→ランサムウェア、またはワーム→ランサムウェア→トロイの木馬を一直線に並べると＋2回。ワーム→トロイの木馬→ランサムウェア→DDoSなら＋3回。', short: '攻', color: '#ef4444',
   },
   {
-    kind: 'DDoS', name: 'DDoS駒', range: 1, rangeLabel: '自分の駒の隣',
+    kind: 'DDoS', name: 'DDoS駒', turn: 2, range: 1, rangeLabel: '自分の駒の隣',
     description: '一つで大きな攻撃力を持つ駒です。自分の駒に隣接するマスへ配置できます。',
-    effect: '1個につき攻撃回数が2増えます。1ターンに1個、ゲーム中に合計3個まで置けます。',
-    synergy: 'ワーム→トロイの木馬→ランサムウェア→DDoSと一直線に並べると、さらに攻撃回数が＋3回。', short: 'DDoS', color: '#dc2626', motif: '🌐',
+    effect: '攻撃回数に2回分加算されます。ゲーム中に置けるのは合計3個までで、1ターンに置けるのは1個です。',
+    synergy: 'ワーム→トロイの木馬→ランサムウェア→DDoSを一直線に並べると、さらに＋3回。', short: 'D', color: '#dc2626',
   },
   {
-    kind: 'Trojan', name: 'トロイの木馬', range: 2, rangeLabel: '自分の駒から2マス以内',
+    kind: 'Trojan', name: 'トロイの木馬', turn: 3, range: 2, rangeLabel: '自分の駒から2マス以内',
     description: '自分の駒から2マス以内なら、隣接していないマスにも置けます。配置できる範囲を飛び越えて広げられます。',
-    effect: '単体では攻撃回数に加算されません。隣接するランサムウェアが4個になると＋4回。配置後は次のターンを空けて、その次のターンから再び置けます。',
-    synergy: 'スパイウェア→トロイの木馬→ランサムウェア、ワーム→ランサムウェア→トロイの木馬なら＋2回。ワーム→トロイの木馬→ランサムウェア→DDoSなら＋3回。', short: 'トロイ', color: '#b91c1c', motif: '🐴',
+    effect: '単体では攻撃回数に加算されません。隣接するランサムウェアが4個になると、攻撃回数が追加で4回分加算されます。配置後は次のターンを空ける必要があります。',
+    synergy: 'スパイウェア→トロイの木馬→ランサムウェア、またはワーム→ランサムウェア→トロイの木馬を一直線に並べると＋2回。', short: 'T', color: '#b91c1c',
   },
 ]
 
 type PlacedPiece = { kind: PieceKind; coord: Coord; step: number }
 
 function distance(a: Coord, b: Coord) {
-  return hexDistance(a, b)
+  return (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2
+}
+
+function sameCoord(a: Coord, b: Coord) {
+  return a.q === b.q && a.r === b.r
 }
 
 export default function TutorialAttackerPiecesPage() {
@@ -67,12 +68,9 @@ export default function TutorialAttackerPiecesPage() {
   const location = useLocation()
   const routeState = location.state as { attackerCoord?: Coord; backups?: Coord[] } | null
   const attackerCoord = routeState?.attackerCoord ?? DEFAULT_ATTACKER
-  const backups = routeState?.backups ?? DEFAULT_BACKUPS
   const [stepIndex, setStepIndex] = useState(0)
   const [placedPieces, setPlacedPieces] = useState<PlacedPiece[]>([])
   const [showAttackDemo, setShowAttackDemo] = useState(false)
-  const [markerMode, setMarkerMode] = useState(false)
-  const [markers, setMarkers] = useState<Coord[]>([])
   const coords = generateAllCoords()
   const step = STEPS[stepIndex]
   const placedThisStep = placedPieces.find((piece) => piece.step === stepIndex)
@@ -80,21 +78,12 @@ export default function TutorialAttackerPiecesPage() {
     { kind: 'Distributed' as PieceKind, coord: attackerCoord },
     ...placedPieces.map(({ kind, coord }) => ({ kind, coord })),
   ]
-  const attackDemoCoord = placedThisStep?.kind === 'Attack'
-    ? coords.find((coord) => distance(coord, placedThisStep.coord) === 1 && !(coord.q === 0 && coord.r === 0) && !ownPieces.some((piece) => isSameCoord(piece.coord, coord)))
-    : undefined
   const isPlaced = Boolean(placedThisStep)
 
   const canPlaceAt = (coord: Coord) => {
     if (placedThisStep || (coord.q === 0 && coord.r === 0)) return false
-    if (ownPieces.some((piece) => isSameCoord(piece.coord, coord))) return false
+    if (ownPieces.some((piece) => sameCoord(piece.coord, coord))) return false
     return ownPieces.some((piece) => distance(piece.coord, coord) <= step.range)
-  }
-
-  const toggleMarker = (coord: Coord) => {
-    setMarkers((current) => current.some((marker) => isSameCoord(marker, coord))
-      ? current.filter((marker) => !isSameCoord(marker, coord))
-      : [...current, coord])
   }
 
   const placeAt = (coord: Coord) => {
@@ -112,36 +101,19 @@ export default function TutorialAttackerPiecesPage() {
     setShowAttackDemo(false)
   }
 
-  const displayPieces = [
-    ...ownPieces,
-    ...(step.kind === 'Attack' && placedThisStep && attackDemoCoord && !showAttackDemo
-      ? [{ kind: 'Vpn' as PieceKind, coord: attackDemoCoord }]
-      : []),
-  ]
-  const board = makeTutorialBoard(
-    displayPieces,
-    showAttackDemo && attackDemoCoord ? [attackDemoCoord] : [],
-    placedThisStep ? [placedThisStep.coord] : [],
-  )
-  const placementCandidates = coords.filter(canPlaceAt)
-  const attackEvents: AttackEvent[] = showAttackDemo && attackDemoCoord
-    ? [{ side: 'Attacker', coord: attackDemoCoord }]
-    : []
+  const pieceInfo = (kind: PieceKind) => STEPS.find((entry) => entry.kind === kind)!
 
   return (
     <main className="tutorial-page">
       <header className="tutorial-header">
-        <button className="tutorial-back" type="button" onClick={() => navigate('/tutorial/initial-scan?side=cracker', { state: { attackerCoord, backups } })}>← 初期探知へ戻る</button>
+        <button className="tutorial-back" type="button" onClick={() => navigate('/tutorial/initial-scan?side=cracker', { state: { attackerCoord } })}>← 初期探知へ戻る</button>
         <div className="tutorial-mark" aria-label="TVC">T<span>V</span>C</div>
         <button className="tutorial-skip" type="button" onClick={() => navigate('/lobby')}>チュートリアルをスキップ ↗</button>
       </header>
       <section className="tutorial-content tutorial-piece-content" aria-labelledby="attacker-pieces-title">
         <p className="tutorial-eyebrow">CRACKER　/　PIECE GUIDE　·　{String(stepIndex + 1).padStart(2, '0')} / 05</p>
         <h1 id="attacker-pieces-title">クラッカー側の駒を配置する</h1>
-        <p className="tutorial-lead">駒を一種類ずつ盤面に置き、配置範囲と効果を確認します。実戦では1ターンに最大3個までなので、この練習では4種類目から次のターンの配置例として続けます。</p>
-        <TutorialPhaseStrip current="Placement" />
-
-        <p className="tutorial-turn-practice">練習中：第{Math.floor(stepIndex / 3) + 1}ターン目の配置例（このターン {stepIndex % 3 + 1}個目）</p>
+        <p className="tutorial-lead">一種類ずつ盤面に置き、配置範囲と効果を確認します。</p>
 
         <div className="tutorial-piece-progress" aria-label={`5種類中${stepIndex + 1}種類目`}>
           {STEPS.map((entry, index) => <span key={entry.kind} className={index === stepIndex ? 'is-current' : index < stepIndex ? 'is-done' : ''}>{index + 1}</span>)}
@@ -150,47 +122,52 @@ export default function TutorialAttackerPiecesPage() {
         <div className="tutorial-placement-layout tutorial-piece-layout">
           <div>
             <div className="tutorial-board-wrap">
-              <HexBoard
-                board={board}
-                currentTurn={1}
-                highlightedCoords={placementCandidates}
-                selectedCoord={placedThisStep?.coord}
-                attackEvents={attackEvents}
-                markers={markers}
-                onTileLeftClick={(coord, tile) => {
-                  if (markerMode) {
-                    toggleMarker(coord)
-                  } else if (tile.can_cancel) {
-                    setPlacedPieces((current) => current.filter((piece) => piece.step !== stepIndex))
-                    setShowAttackDemo(false)
-                  } else {
-                    placeAt(coord)
-                  }
-                }}
-              />
+              <svg className="tutorial-board" viewBox={getBoardViewBox(HEX_RADIUS)} role="img" aria-label="自分の駒の近くに選択中の駒を配置する盤面">
+                {coords.map((coord) => {
+                  const point = axialToPixel(coord, HEX_RADIUS)
+                  const core = coord.q === 0 && coord.r === 0
+                  const isStart = sameCoord(attackerCoord, coord)
+                  const placedPiece = placedPieces.find((piece) => sameCoord(piece.coord, coord))
+                  const valid = canPlaceAt(coord)
+                  const info = placedPiece ? pieceInfo(placedPiece.kind) : null
+                  const tileClass = [
+                    'tutorial-hex',
+                    valid ? 'is-piece-range' : '',
+                    isStart ? 'is-placed' : '',
+                  ].filter(Boolean).join(' ')
+                  return (
+                    <g key={`${coord.q},${coord.r}`} className={valid ? 'tutorial-piece-target' : undefined} onClick={() => placeAt(coord)} role={valid ? 'button' : undefined} tabIndex={valid ? 0 : undefined} onKeyDown={(event) => {
+                      if (valid && (event.key === 'Enter' || event.key === ' ')) {
+                        event.preventDefault()
+                        placeAt(coord)
+                      }
+                    }}>
+                      <polygon points={hexPolygonPoints(point, HEX_RADIUS)} className={tileClass} />
+                      {core && <text x={point.x} y={point.y + 4} className="tutorial-core-label">CORE</text>}
+                      {isStart && <g className="tutorial-piece tutorial-piece-attacker"><circle cx={point.x} cy={point.y} r="13" /><text x={point.x} y={point.y + 4}>分</text></g>}
+                      {info && <g className="tutorial-piece" style={{ color: info.color }}><circle cx={point.x} cy={point.y} r="13" fill={info.color} /><text x={point.x} y={point.y + 4}>{info.short}</text></g>}
+                    </g>
+                  )
+                })}
+              </svg>
             </div>
             <div className="tutorial-piece-controls" aria-label="盤面操作">
-              <button type="button" aria-pressed={markerMode} onClick={() => setMarkerMode((current) => !current)}>
-                {markerMode ? '● マーカーモード中' : '● マーカーを使う'}
-              </button>
+              <button type="button" disabled>フラッグ</button>
+              <button type="button" disabled>マーカー</button>
               <span>配置する駒：{step.name}</span>
             </div>
           </div>
 
           <aside className="tutorial-placement-card tutorial-piece-card">
-            <span className="tutorial-side-label">駒フェーズ　/　配置例</span>
-            <div className="tutorial-piece-heading">
-              <span className="tutorial-piece-motif" style={{ borderColor: step.color, color: step.color }}>{step.motif}</span>
-              <h2>{step.name}</h2>
-            </div>
+            <span className="tutorial-side-label">TURN {step.turn || 'SETUP'}　/　{step.name}</span>
+            <h2>{step.name}</h2>
             <p>{step.description}</p>
-            {!isPlaced && <p className="tutorial-place-prompt">赤く光る配置候補をクリックしてください。配置範囲：{step.rangeLabel}</p>}
-            {isPlaced && <p className="tutorial-cancel-prompt">確定前に置き直す場合は、盤面の自分の仮置き駒をもう一度クリックします。</p>}
+            {!isPlaced && <p className="tutorial-place-prompt">光っているマスをクリックして配置してください。配置範囲は「{step.rangeLabel}」です。</p>}
             {isPlaced && (
               <div className="tutorial-effect-panel">
                 <strong>配置すると</strong>
                 <p>{step.effect}</p>
-                {step.synergy && <div className="tutorial-synergy-note"><b>シナジー</b><span>{step.synergy}</span></div>}
+                {step.synergy && <div className="tutorial-synergy-note"><b>シナジー（組み合わせボーナス）</b><span className="tutorial-synergy-definition">特定の駒を隣り合う一直線に並べると、攻撃回数が追加される仕組みです。矢印は並べる順番を表します。</span><span>{step.synergy}</span></div>}
                 {step.kind === 'Attack' && (
                   <>
                     {!showAttackDemo ? (
@@ -209,7 +186,12 @@ export default function TutorialAttackerPiecesPage() {
             )}
             {isPlaced && (
               <button className="tutorial-next-piece" type="button" onClick={nextStep}>
-                {stepIndex === STEPS.length - 1 ? '駒を確定してフラッグフェーズへ' : `次へ：${STEPS[stepIndex + 1].name}`} <span aria-hidden="true">→</span>
+                {stepIndex === STEPS.length - 1 ? 'クラッカー側の駒を確認した' : `次へ：${STEPS[stepIndex + 1].name}`} <span aria-hidden="true">→</span>
+              </button>
+            )}
+            {!isPlaced && (
+              <button className="tutorial-skip-piece" type="button" onClick={nextStep}>
+                {stepIndex === STEPS.length - 1 ? 'この説明を飛ばしてフラッグへ' : 'この駒の説明を飛ばす'} <span aria-hidden="true">→</span>
               </button>
             )}
           </aside>

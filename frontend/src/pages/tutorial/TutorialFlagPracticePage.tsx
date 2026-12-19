@@ -33,6 +33,10 @@ function createFlagPractice(side: Side, attackerCoord: Coord, backups: Coord[]) 
   if (!placement) throw new Error('練習用の駒を配置できるマスがありません。')
   applyGameMessage(game, side, { type: 'place', kind, coord: placement })
 
+  // Confirm both placements so the practice screen opens in the flagging phase.
+  applyGameMessage(game, side, { type: 'confirm' })
+  applyGameMessage(game, side === 'Attacker' ? 'Defender' : 'Attacker', { type: 'confirm' })
+
   const target = side === 'Attacker' ? backups[0] : attackerCoord
   return { game, target, kind }
 }

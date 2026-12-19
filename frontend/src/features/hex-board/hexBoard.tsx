@@ -18,18 +18,18 @@ import {
 
 const HEX_RADIUS = 30;
 
-const PIECE_LABEL: Record<PieceKind, { short: string; name: string; fill: string }> = {
-  Distributed: { short: "ワーム", name: "ワーム", fill: "#f97316" },
-  Anonymous: { short: "スパイ", name: "スパイウェア", fill: "#a855f7" },
-  Attack: { short: "ランサム", name: "ランサムウェア", fill: "#ef4444" },
-  DDoS: { short: "DDoS", name: "DDoS", fill: "#dc2626" },
-  Trojan: { short: "トロイ", name: "トロイの木馬", fill: "#b91c1c" },
-  Vpn: { short: "EDR", name: "EDR", fill: "#0ea5e9" },
-  FW: { short: "FW", name: "FW", fill: "#64748b" },
-  DDoSScrubbing: { short: "清掃", name: "DDoSスクラビング", fill: "#14b8a6" },
-  Secure: { short: "解析", name: "通信解析", fill: "#06b6d4" },
-  AntiVirus: { short: "逆探", name: "逆探知", fill: "#10b981" },
-  Backup: { short: "予備", name: "バックアップ駒", fill: "#eab308" },
+const PIECE_LABEL: Record<PieceKind, { short: string; fill: string }> = {
+  Distributed: { short: "分", fill: "#f97316" },
+  Anonymous: { short: "匿", fill: "#a855f7" },
+  Attack: { short: "攻", fill: "#ef4444" },
+  DDoS: { short: "D", fill: "#dc2626" },
+  Trojan: { short: "T", fill: "#b91c1c" },
+  Vpn: { short: "VPN", fill: "#0ea5e9" },
+  FW: { short: "FW", fill: "#64748b" },
+  DDoSScrubbing: { short: "DS", fill: "#14b8a6" },
+  Secure: { short: "探", fill: "#06b6d4" },
+  AntiVirus: { short: "防", fill: "#10b981" },
+  Backup: { short: "BK", fill: "#eab308" },
 };
 
 export interface HexBoardProps {
@@ -50,8 +50,8 @@ export interface HexBoardProps {
 
 export default function HexBoard({
   board,
-  coreHits = 0,
-  currentTurn = 0,
+  coreHits,
+  currentTurn,
   attackEvents = [],
   selectedCoord = null,
   highlightedCoords = [],
@@ -77,7 +77,7 @@ export default function HexBoard({
 
   const latestScanByCoord = new Map<string, ScanRecord>();
   for (const record of scanRecords) {
-    if (record.turn !== currentTurn) continue;
+    if (currentTurn !== undefined && record.turn !== currentTurn) continue;
     latestScanByCoord.set(coordKey(record.result.center), record);
   }
 
@@ -121,10 +121,10 @@ export default function HexBoard({
           const scanRecord = latestScanByCoord.get(key);
 
           let fillColor = "#1e293b";
-          if (tile.is_core) {
-            fillColor = coreHits >= 2 ? "#b91c1c" : coreHits === 1 ? "#ca8a04" : "#15803d";
-          } else if (tile.immobile_turns > 0) {
+          if (tile.immobile_turns > 0) {
             fillColor = "#475569";
+          } else if (tile.is_core) {
+            fillColor = coreHits === undefined ? "#7f1d1d" : coreHits >= 2 ? "#b91c1c" : coreHits === 1 ? "#ca8a04" : "#15803d";
           } else if (tile.barrier > 0) {
             fillColor = ["#1e293b", "#164e63", "#0e7490", "#0891b2", "#22d3ee"][Math.min(tile.barrier, 4)];
           }
@@ -141,11 +141,11 @@ export default function HexBoard({
             strokeColor = "#67e8f9";
             strokeWidth = 2.5;
           } else if (isHighlighted) {
-            strokeColor = "#f87171";
+            strokeColor = "#38bdf8";
             strokeWidth = 2.5;
           } else if (tile.is_core) {
-            strokeColor = coreHits >= 2 ? "#fecaca" : coreHits === 1 ? "#fde68a" : "#86efac";
-            strokeWidth = 2.6;
+            strokeColor = "#f87171";
+            strokeWidth = 2.2;
           }
 
           const pieceInfo = tile.piece ? PIECE_LABEL[tile.piece] : null;
@@ -162,6 +162,7 @@ export default function HexBoard({
                 fill={fillColor}
                 stroke={strokeColor}
                 strokeWidth={strokeWidth}
+                style={isHighlighted ? { filter: "drop-shadow(0 0 5px rgb(56 189 248 / 75%))" } : undefined}
               />
 
               {/* 核サーバー表示 */}
@@ -195,7 +196,6 @@ export default function HexBoard({
               {/* 自分の駒表示 */}
               {pieceInfo && (
                 <g transform={`translate(${center.x}, ${center.y})`}>
-                  <title>{pieceInfo.name}</title>
                   <circle
                     r={13}
                     fill={pieceInfo.fill}
@@ -205,31 +205,13 @@ export default function HexBoard({
                   <text
                     y={4}
                     textAnchor="middle"
-                    fontSize={pieceInfo.short.length > 2 ? "7" : pieceInfo.short.length > 1 ? "9" : "11"}
+                    fontSize={pieceInfo.short.length > 1 ? "8.5" : "11"}
                     fontWeight="bold"
                     fill="#ffffff"
                   >
                     {pieceInfo.short}
                   </text>
                 </g>
-              )}
-
-              {scanRecord && (
-                tile.piece === "Secure" ? (
-                  <g transform={`translate(${center.x - 13}, ${center.y - 13})`} pointerEvents="none">
-                    <circle r={9} fill="#082f49" stroke="#7dd3fc" strokeWidth={1.5} />
-                    <text y={3.5} textAnchor="middle" fontSize="10" fontWeight="900" fill="#f0f9ff">
-                      {scanRecord.result.count}
-                    </text>
-                  </g>
-                ) : (
-                  <g transform={`translate(${center.x}, ${center.y})`} pointerEvents="none">
-                    <circle r={17} fill="#082f49" fillOpacity={0.94} stroke="#7dd3fc" strokeWidth={2} />
-                    <text y={7} textAnchor="middle" fontSize="22" fontWeight="900" fill="#f0f9ff">
-                      {scanRecord.result.count}
-                    </text>
-                  </g>
-                )
               )}
 
               {tile.can_cancel && (
@@ -258,6 +240,27 @@ export default function HexBoard({
                     fill="#a5f3fc"
                   >
                     {tile.barrier}
+                  </text>
+                </g>
+              )}
+
+              {/* 探知結果の数字（右上） */}
+              {scanRecord && (
+                <g transform={`translate(${center.x + 13}, ${center.y - 13})`}>
+                  <circle
+                    r={8}
+                    fill="#0f172a"
+                    stroke="#38bdf8"
+                    strokeWidth={1.2}
+                  />
+                  <text
+                    y={3}
+                    textAnchor="middle"
+                    fontSize="9"
+                    fontWeight="bold"
+                    fill="#7dd3fc"
+                  >
+                    {scanRecord.result.count}
                   </text>
                 </g>
               )}
