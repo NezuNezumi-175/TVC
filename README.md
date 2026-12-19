@@ -4,7 +4,7 @@
 
 ## チームメンバー向けローカルテスト
 
-Cloudflareアカウント、Rust、PostgreSQLは不要です。WranglerがローカルのWorker、D1、Durable Objectsを起動します。ローカルD1はSQLiteで動き、データは各自のPCに保存されます。Cloudflareの本番環境には接続しません。[D1のローカル開発](https://developers.cloudflare.com/d1/best-practices/local-development/)と[Wrangler開発サーバー](https://developers.cloudflare.com/workers/wrangler/commands/workers/)を参照してください。
+CloudflareアカウントやPostgreSQL接続は不要です。WranglerがローカルのWorker、D1、Durable Objectsを起動します。ローカルD1はSQLiteで動き、データは各自のPCに保存されます。Cloudflareの本番環境には接続しません。[D1のローカル開発](https://developers.cloudflare.com/d1/best-practices/local-development/)と[Wrangler開発サーバー](https://developers.cloudflare.com/workers/wrangler/commands/workers/)を参照してください。
 
 ### 必要なもの
 
@@ -80,7 +80,7 @@ npm run deploy
 
 ## PostgreSQLから既存ルームを移す場合
 
-新しいローカルテスト環境には不要です。既存データの移行担当者は、PostgreSQLの接続先を `backend/.env` の `DATABASE_URL` に設定し、Cloudflareへログインした状態で、本番D1にスキーマを適用してから取り込みます。
+新しいローカルテスト環境には不要です。既存データの移行担当者は、`.env.example` を `.env` にコピーしてPostgreSQL接続先 `DATABASE_URL` を設定し、Cloudflareへログインした状態で、本番D1にスキーマを適用してから取り込みます。
 
 ```powershell
 npm run db:remote
@@ -88,36 +88,6 @@ npm run migrate:postgres
 ```
 
 取り込み処理は既存のD1ルームIDを上書きせず、重複分をスキップします。移行前にPostgreSQLのバックアップを作成してください。
-
-## 旧Rustサーバーをローカルで使う場合
-
-通常のローカルテストでは上記のWorker構成を使ってください。旧サーバーを確認する場合のみ、Rust toolchainとPostgreSQLを用意し、`backend/.env` に接続先を設定します。PostgreSQLには `database/create_rooms.sql` を適用してください。
-
-まだDBがない場合は、PostgreSQLに接続できるユーザーで作成します。
-
-```powershell
-psql -U postgres -c "CREATE DATABASE tvc;"
-psql -U postgres -d tvc -f "database/create_rooms.sql"
-Copy-Item backend/.example.env backend/.env
-```
-
-`backend/.env` の `DATABASE_URL` を使うDBの接続先に変更してください。
-
-バックエンドのターミナル:
-
-```powershell
-cd backend
-cargo run
-```
-
-フロントエンドの別ターミナルでは、API接続先を旧Rustサーバーにして起動します。
-
-```powershell
-$env:VITE_API_BASE_URL = "http://127.0.0.1:3000"
-cd frontend
-npm ci
-npm run dev
-```
 
 ## よく使うコマンド
 
@@ -136,4 +106,4 @@ npm run deploy           # ビルドしてCloudflareへデプロイ
 - `worker/src/game.ts`: ゲーム状態とルール
 - `wrangler.toml`: Worker、D1、Durable Object、静的ファイルの設定
 - `database/migrations/`: D1スキーマ変更
-- `backend/`: 旧RustサーバーとPostgreSQLデータ移行元
+- `.env.example`: PostgreSQLからD1へ移行するときの接続設定例
