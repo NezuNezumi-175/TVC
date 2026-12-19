@@ -111,6 +111,8 @@ export default function HexBoard({
             fillColor = "#475569";
           } else if (tile.is_core) {
             fillColor = "#7f1d1d";
+          } else if (tile.barrier > 0) {
+            fillColor = ["#1e293b", "#164e63", "#0e7490", "#0891b2", "#22d3ee"][Math.min(tile.barrier, 4)];
           }
 
           let strokeColor = "#64748b";
@@ -140,6 +142,7 @@ export default function HexBoard({
                 fill={fillColor}
                 stroke={strokeColor}
                 strokeWidth={strokeWidth}
+                style={isHighlighted ? { filter: "drop-shadow(0 0 5px rgb(56 189 248 / 75%))" } : undefined}
               />
 
               {/* 核サーバー表示 */}

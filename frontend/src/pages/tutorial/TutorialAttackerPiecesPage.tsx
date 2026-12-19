@@ -15,6 +15,7 @@ type PieceStep = {
   rangeLabel: string
   description: string
   effect: string
+  synergy?: string
   short: string
   color: string
 }
@@ -23,27 +24,32 @@ const STEPS: PieceStep[] = [
   {
     kind: 'Distributed', name: '分散駒（ワーム）', turn: 1, range: 1, rangeLabel: '自分の駒の隣',
     description: '自分の駒に隣接して配置し、そこを新しい足場として攻撃側の配置範囲を広げる駒です。',
-    effect: '攻撃回数には加算されません。隣接する自分の駒を増やし、次の駒を置ける場所を広げます。', short: '分', color: '#f97316',
+    effect: '攻撃回数には加算されません。隣接する自分の駒を増やし、次の駒を置ける場所を広げます。',
+    synergy: 'ワーム→ランサムウェア→トロイの木馬を一直線に並べると＋2回。ワーム→トロイの木馬→ランサムウェア→DDoSなら＋3回。', short: '分', color: '#f97316',
   },
   {
     kind: 'Anonymous', name: '匿名駒（スパイウェア）', turn: 1, range: 1, rangeLabel: '自分の駒の隣',
     description: '相手に正体を知られにくい駒です。自分の駒に隣接するマスへ配置します。',
-    effect: '匿名駒の周辺をカンパニー側が初めて探知した1回だけ、駒数に含まれません。攻撃回数には加算されません。', short: '匿', color: '#a855f7',
+    effect: '匿名駒の周辺をカンパニー側が初めて探知した1回だけ、駒数に含まれません。攻撃回数には加算されません。',
+    synergy: 'スパイウェア→トロイの木馬→ランサムウェアを一直線に並べると＋2回。', short: '匿', color: '#a855f7',
   },
   {
     kind: 'Attack', name: 'ランサムウェア', turn: 1, range: 1, rangeLabel: '自分の駒の隣',
     description: '相手の駒を攻撃する基本の攻撃駒です。自分の駒に隣接するマスへ置きます。',
-    effect: '攻撃回数に1回分加算されます。攻撃が相手の駒に命中すると、その駒を破壊し、あったマスは次のターンの間だけ不動タイルになります。', short: '攻', color: '#ef4444',
+    effect: '攻撃回数に1回分加算されます。攻撃が相手の駒に命中すると、その駒を破壊し、あったマスは次のターンの間だけ不動タイルになります。',
+    synergy: 'スパイウェア→トロイの木馬→ランサムウェア、またはワーム→ランサムウェア→トロイの木馬を一直線に並べると＋2回。ワーム→トロイの木馬→ランサムウェア→DDoSなら＋3回。', short: '攻', color: '#ef4444',
   },
   {
     kind: 'DDoS', name: 'DDoS駒', turn: 2, range: 1, rangeLabel: '自分の駒の隣',
     description: '一つで大きな攻撃力を持つ駒です。自分の駒に隣接するマスへ配置できます。',
-    effect: '攻撃回数に2回分加算されます。ゲーム中に置けるのは合計3個までで、1ターンに置けるのは1個です。', short: 'D', color: '#dc2626',
+    effect: '攻撃回数に2回分加算されます。ゲーム中に置けるのは合計3個までで、1ターンに置けるのは1個です。',
+    synergy: 'ワーム→トロイの木馬→ランサムウェア→DDoSを一直線に並べると、さらに＋3回。', short: 'D', color: '#dc2626',
   },
   {
     kind: 'Trojan', name: 'トロイの木馬', turn: 3, range: 2, rangeLabel: '自分の駒から2マス以内',
     description: '自分の駒から2マス以内なら、隣接していないマスにも置けます。配置できる範囲を飛び越えて広げられます。',
-    effect: '単体では攻撃回数に加算されません。隣接するランサムウェアが4個になると、攻撃回数が追加で4回分加算されます。配置後は次のターンを空ける必要があります。', short: 'T', color: '#b91c1c',
+    effect: '単体では攻撃回数に加算されません。隣接するランサムウェアが4個になると、攻撃回数が追加で4回分加算されます。配置後は次のターンを空ける必要があります。',
+    synergy: 'スパイウェア→トロイの木馬→ランサムウェア、またはワーム→ランサムウェア→トロイの木馬を一直線に並べると＋2回。', short: 'T', color: '#b91c1c',
   },
 ]
 
@@ -162,6 +168,7 @@ export default function TutorialAttackerPiecesPage() {
               <div className="tutorial-effect-panel">
                 <strong>配置すると</strong>
                 <p>{step.effect}</p>
+                {step.synergy && <div className="tutorial-synergy-note"><b>シナジー（組み合わせボーナス）</b><span className="tutorial-synergy-definition">特定の駒を隣り合う一直線に並べると、攻撃回数が追加される仕組みです。矢印は並べる順番を表します。</span><span>{step.synergy}</span></div>}
                 {step.kind === 'Attack' && (
                   <>
                     {!showAttackDemo ? (
@@ -181,6 +188,11 @@ export default function TutorialAttackerPiecesPage() {
             {isPlaced && (
               <button className="tutorial-next-piece" type="button" onClick={nextStep}>
                 {stepIndex === STEPS.length - 1 ? 'クラッカー側の駒を確認した' : `次へ：${STEPS[stepIndex + 1].name}`} <span aria-hidden="true">→</span>
+              </button>
+            )}
+            {!isPlaced && (
+              <button className="tutorial-skip-piece" type="button" onClick={nextStep}>
+                {stepIndex === STEPS.length - 1 ? 'この説明を飛ばしてフラッグへ' : 'この駒の説明を飛ばす'} <span aria-hidden="true">→</span>
               </button>
             )}
           </aside>
