@@ -1,14 +1,16 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import './TutorialPage.css'
 
 export default function TutorialPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const side = searchParams.get('side') === 'company' ? 'company' : 'cracker'
 
   return (
     <main className="tutorial-page">
       <header className="tutorial-header">
-        <button className="tutorial-back" type="button" onClick={() => navigate('/')}>
-          ← タイトルへ
+        <button className="tutorial-back" type="button" onClick={() => navigate('/tutorial')}>
+          ← 陣営を選び直す
         </button>
         <div className="tutorial-mark" aria-label="TVC">T<span>V</span>C</div>
         <button className="tutorial-skip" type="button" onClick={() => navigate('/lobby')}>スキップして対戦へ ↗</button>
@@ -22,15 +24,17 @@ export default function TutorialPage() {
         <div className="tutorial-sides">
           <article className="tutorial-side tutorial-side-attack">
             <span className="tutorial-side-label">ATTACKER</span>
-            <h2>攻撃側</h2>
+            <h2>クラッカー側</h2>
             <p>駒を広げて防衛網を突破し、核サーバーへの攻撃を成功させます。</p>
-            <p className="tutorial-goal"><b>勝利条件</b> 核サーバーに3回攻撃する</p>
+            <p className="tutorial-outcome tutorial-outcome-win"><b>勝ち</b> 核サーバーに3回攻撃を成功させる</p>
+            <p className="tutorial-outcome tutorial-outcome-lose"><b>負け</b> 3回成功する前に15ターンが経過する</p>
           </article>
           <article className="tutorial-side tutorial-side-defend">
             <span className="tutorial-side-label">COMPANY</span>
-            <h2>防衛側</h2>
+            <h2>カンパニー側</h2>
             <p>バックアップや防御の駒を配置し、攻撃を防ぎながら時間を稼ぎます。</p>
-            <p className="tutorial-goal"><b>勝利条件</b> 15ターンを守り切る</p>
+            <p className="tutorial-outcome tutorial-outcome-win"><b>勝ち</b> クラッカー側の攻撃を3回成功させず、15ターン守り切る</p>
+            <p className="tutorial-outcome tutorial-outcome-lose"><b>負け</b> 核サーバーへの攻撃を3回成功される</p>
           </article>
         </div>
         <aside className="tutorial-note">
@@ -39,7 +43,7 @@ export default function TutorialPage() {
         </aside>
         <footer className="tutorial-footer">
           <span>01　ゲーム概要</span>
-          <button type="button" onClick={() => navigate('/tutorial/flow')}>
+          <button type="button" onClick={() => navigate(`/tutorial/flow?side=${side}`)}>
             次へ：ゲームの流れ <span aria-hidden="true">→</span>
           </button>
         </footer>

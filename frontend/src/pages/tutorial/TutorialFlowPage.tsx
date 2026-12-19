@@ -1,8 +1,8 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import './TutorialPage.css'
 
 const steps = [
-  { number: '01', title: '初期配置', detail: '攻撃側が分散駒を置き、防衛側がバックアップ駒を配置', active: true },
+  { number: '01', title: '初期配置', detail: 'クラッカー側が分散駒を置き、カンパニー側が内側にバックアップ駒を3個配置', active: true },
   { number: '02', title: '初期探知', detail: '盤面の周囲を探知して、相手の気配を調べる' },
   { number: '03', title: '駒を配置', detail: '両陣営がそれぞれ駒を置き、攻撃網や防衛網を広げる' },
   { number: '04', title: '行動を確定', detail: '両者の行動が確定すると、盤面に反映される' },
@@ -12,11 +12,14 @@ const steps = [
 
 export default function TutorialFlowPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const side = searchParams.get('side') === 'company' ? 'company' : 'cracker'
+  const nextPath = side === 'company' ? '/tutorial/company/placement' : '/tutorial/cracker/placement'
 
   return (
     <main className="tutorial-page">
       <header className="tutorial-header">
-        <button className="tutorial-back" type="button" onClick={() => navigate('/tutorial')}>← ゲーム概要</button>
+        <button className="tutorial-back" type="button" onClick={() => navigate(`/tutorial/overview?side=${side}`)}>← ゲーム概要</button>
         <div className="tutorial-mark" aria-label="TVC">T<span>V</span>C</div>
         <button className="tutorial-skip" type="button" onClick={() => navigate('/lobby')}>スキップして対戦へ ↗</button>
       </header>
@@ -35,8 +38,8 @@ export default function TutorialFlowPage() {
         </ol>
         <footer className="tutorial-footer">
           <span>02　ゲームの流れ</span>
-          <button type="button" onClick={() => navigate('/tutorial/flow/attacker-placement')}>
-            最初の分散駒を置く <span aria-hidden="true">→</span>
+          <button type="button" onClick={() => navigate(nextPath)}>
+            {side === 'company' ? 'カンパニー側の初期配置へ' : 'クラッカー側の初期配置へ'} <span aria-hidden="true">→</span>
           </button>
         </footer>
       </section>

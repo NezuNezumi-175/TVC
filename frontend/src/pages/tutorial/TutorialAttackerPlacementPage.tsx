@@ -14,13 +14,13 @@ export default function TutorialAttackerPlacementPage() {
   return (
     <main className="tutorial-page">
       <header className="tutorial-header">
-        <button className="tutorial-back" type="button" onClick={() => navigate('/tutorial/flow')}>← 流れの目次</button>
+        <button className="tutorial-back" type="button" onClick={() => navigate('/tutorial/flow?side=cracker')}>← 流れの目次</button>
         <div className="tutorial-mark" aria-label="TVC">T<span>V</span>C</div>
         <button className="tutorial-skip" type="button" onClick={() => navigate('/lobby')}>チュートリアルをスキップ ↗</button>
       </header>
       <section className="tutorial-content tutorial-placement-content" aria-labelledby="placement-title">
         <p className="tutorial-eyebrow">TUTORIAL　/　03　·　INITIAL SETUP</p>
-        <h1 id="placement-title">攻撃側の最初の配置</h1>
+        <h1 id="placement-title">クラッカー側の最初の配置</h1>
         <p className="tutorial-lead">最初に、クラッカー側の攻撃開始地点を決めるために分散駒を1個置きます。置けるのは盤面の一番外側です。光っている外周のマスをクリックしてください。</p>
         <div className="tutorial-placement-layout">
           <div className="tutorial-board-wrap">
@@ -62,8 +62,8 @@ export default function TutorialAttackerPlacementPage() {
         </div>
         <footer className="tutorial-footer">
           <span>03　初期配置</span>
-          <button type="button" onClick={() => navigate('/tutorial/flow')}>
-            {placed ? '目次へ戻る' : 'この手順を飛ばす'} <span aria-hidden="true">→</span>
+          <button type="button" onClick={() => navigate('/tutorial/initial-scan?side=cracker', { state: { attackerCoord: placed ?? { q: 5, r: 0 } } })}>
+            {placed ? '次へ：クラッカー側の初期探知' : 'この手順を飛ばして次へ'} <span aria-hidden="true">→</span>
           </button>
         </footer>
       </section>

@@ -7,8 +7,12 @@ import SummaryPage from './pages/summary/SummaryPage'
 import EndingPage from './pages/ending/EndingPage'
 import ResultPage from './pages/result/ResultPage'
 import TutorialPage from './pages/tutorial/TutorialPage'
+import TutorialSideSelectPage from './pages/tutorial/TutorialSideSelectPage'
 import TutorialFlowPage from './pages/tutorial/TutorialFlowPage'
 import TutorialAttackerPlacementPage from './pages/tutorial/TutorialAttackerPlacementPage'
+import TutorialCompanyPlacementPage from './pages/tutorial/TutorialCompanyPlacementPage'
+import TutorialInitialScanPage from './pages/tutorial/TutorialInitialScanPage'
+import TutorialAttackerPiecesPage from './pages/tutorial/TutorialAttackerPiecesPage'
 
 import './styles/global.css'
 import './styles/header.css'
@@ -21,9 +25,13 @@ function App() {
       <Routes>
         <Route path="/" element={<TitlePage />} />
         <Route path="/summary" element={<SummaryPage />} />
-        <Route path="/tutorial" element={<TutorialPage />} />
+        <Route path="/tutorial" element={<TutorialSideSelectPage />} />
+        <Route path="/tutorial/overview" element={<TutorialPage />} />
         <Route path="/tutorial/flow" element={<TutorialFlowPage />} />
-        <Route path="/tutorial/flow/attacker-placement" element={<TutorialAttackerPlacementPage />} />
+        <Route path="/tutorial/cracker/placement" element={<TutorialAttackerPlacementPage />} />
+        <Route path="/tutorial/company/placement" element={<TutorialCompanyPlacementPage />} />
+        <Route path="/tutorial/initial-scan" element={<TutorialInitialScanPage />} />
+        <Route path="/tutorial/cracker/pieces" element={<TutorialAttackerPiecesPage />} />
         <Route path="/ending" element={<EndingPage />} />
         <Route path="/result" element={<ResultPage />} />
         <Route path="/lobby" element={<LobbyPage />} />
