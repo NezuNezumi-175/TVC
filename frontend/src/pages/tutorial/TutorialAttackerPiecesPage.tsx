@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { Coord, PieceKind } from '../../types/hexGame'
-import { axialToPixel, generateAllCoords, getBoardViewBox, hexPolygonPoints, isOuterRing } from '../../features/hex-board/hexMath'
+import { axialToPixel, generateAllCoords, getBoardViewBox, hexPolygonPoints } from '../../features/hex-board/hexMath'
 import './TutorialPage.css'
 
 const HEX_RADIUS = 30
@@ -66,7 +66,7 @@ function sameCoord(a: Coord, b: Coord) {
 export default function TutorialAttackerPiecesPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const routeState = location.state as { attackerCoord?: Coord } | null
+  const routeState = location.state as { attackerCoord?: Coord; backups?: Coord[] } | null
   const attackerCoord = routeState?.attackerCoord ?? DEFAULT_ATTACKER
   const [stepIndex, setStepIndex] = useState(0)
   const [placedPieces, setPlacedPieces] = useState<PlacedPiece[]>([])
@@ -94,7 +94,7 @@ export default function TutorialAttackerPiecesPage() {
 
   const nextStep = () => {
     if (stepIndex >= STEPS.length - 1) {
-      navigate('/tutorial/flow?side=cracker')
+      navigate('/tutorial/flag-practice?side=cracker', { state: routeState })
       return
     }
     setStepIndex((current) => current + 1)
@@ -132,7 +132,6 @@ export default function TutorialAttackerPiecesPage() {
                   const info = placedPiece ? pieceInfo(placedPiece.kind) : null
                   const tileClass = [
                     'tutorial-hex',
-                    isOuterRing(coord) ? 'is-outer' : '',
                     valid ? 'is-piece-range' : '',
                     isStart ? 'is-placed' : '',
                   ].filter(Boolean).join(' ')
