@@ -6,6 +6,8 @@ export type PieceKind =
   | "DDoS"
   | "Trojan"
   | "Vpn"
+  | "FW"
+  | "DDoSScrubbing"
   | "Secure"
   | "AntiVirus"
   | "Backup";
@@ -42,6 +44,18 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     gameLimit: 3,
   },
   Vpn: { side: "Defender", range: "Adjacent", attackWeight: 0 },
+  FW: {
+    side: "Defender",
+    range: "Adjacent",
+    attackWeight: 0,
+    gameLimit: 5,
+  },
+  DDoSScrubbing: {
+    side: "Defender",
+    range: "Adjacent",
+    attackWeight: 0,
+    gameLimit: 2,
+  },
   Secure: {
     side: "Defender",
     range: "Adjacent",

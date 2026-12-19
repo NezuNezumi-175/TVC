@@ -24,6 +24,8 @@ const PIECE_LABEL: Record<PieceKind, { short: string; fill: string }> = {
   DDoS: { short: "D", fill: "#dc2626" },
   Trojan: { short: "T", fill: "#b91c1c" },
   Vpn: { short: "VPN", fill: "#0ea5e9" },
+  FW: { short: "FW", fill: "#64748b" },
+  DDoSScrubbing: { short: "DS", fill: "#14b8a6" },
   Secure: { short: "探", fill: "#06b6d4" },
   AntiVirus: { short: "防", fill: "#10b981" },
   Backup: { short: "BK", fill: "#eab308" },
@@ -58,6 +60,7 @@ export default function HexBoard({
           is_core: coord.q === 0 && coord.r === 0,
           immobile_turns: 0,
           piece: null,
+          barrier: 0,
         }));
 
   const latestScanByCoord = new Map<string, ScanRecord>();
@@ -183,6 +186,21 @@ export default function HexBoard({
                     fill="#ffffff"
                   >
                     {pieceInfo.short}
+                  </text>
+                </g>
+              )}
+
+              {tile.barrier > 0 && (
+                <g transform={`translate(${center.x + 14}, ${center.y - 13})`}>
+                  <circle r={8} fill="#0f172a" stroke="#67e8f9" strokeWidth={1.2} />
+                  <text
+                    y={3}
+                    textAnchor="middle"
+                    fontSize="9"
+                    fontWeight="bold"
+                    fill="#a5f3fc"
+                  >
+                    {tile.barrier}
                   </text>
                 </g>
               )}

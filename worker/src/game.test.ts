@@ -7,7 +7,18 @@ const send = (g: Game, side: Side, message: Record<string, unknown>) =>
   applyGameMessage(g, side, message);
 const tileAt = (g: Game, q: number, r: number) =>
   g.board.tiles.find((t) => t.coord.q === q && t.coord.r === r)!;
-const pieceAt = (g: Game, q: number, r: number) => tileAt(g, q, r).piece;
+const pieceAt = (g: Game, q: number, r: number) => {
+  const worldPiece = tileAt(g, q, r).piece;
+  const attackerPiece = g.player_boards.attacker.tiles.find(
+    (t) => t.coord.q === q && t.coord.r === r,
+  )!.piece;
+  const defenderPiece = g.player_boards.defender.tiles.find(
+    (t) => t.coord.q === q && t.coord.r === r,
+  )!.piece;
+  if (attackerPiece !== worldPiece) return attackerPiece;
+  if (defenderPiece !== worldPiece) return defenderPiece;
+  return worldPiece;
+};
 const confirmBoth = (g: Game) => {
   send(g, "Attacker", { type: "confirm" });
   send(g, "Defender", { type: "confirm" });
@@ -121,6 +132,72 @@ describe("駒の配置", () => {
     ).toThrow("隣");
     send(g, "Attacker", { type: "place", kind: "Anonymous", coord: at(4, 0) });
     expect(pieceAt(g, 4, 0)).toBe("Anonymous");
+  });
+
+  it("配置は各自のPboardに仮反映され、同じマスの配置は両方無効になる", () => {
+    const g = inPlanning();
+    for (const board of [
+      g.board,
+      g.player_boards.attacker,
+      g.player_boards.defender,
+    ]) {
+      const anchor = board.tiles.find(
+        (tile) => tile.coord.q === 2 && tile.coord.r === 0,
+      )!;
+      anchor.piece = "Vpn";
+    }
+
+    send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(3, 0) });
+    expect(g.board.tiles.find((tile) => tile.coord.q === 3 && tile.coord.r === 0)?.piece).toBeNull();
+    expect(gameView(g, "Attacker").board.tiles.find(
+      (tile) => tile.coord.q === 3 && tile.coord.r === 0,
+    )?.piece).toBe("Trojan");
+    expect(gameView(g, "Defender").board.tiles.find(
+      (tile) => tile.coord.q === 3 && tile.coord.r === 0,
+    )?.piece).toBeNull();
+
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(3, 0) });
+    confirmBoth(g);
+
+    expect(tileAt(g, 3, 0).piece).toBeNull();
+    expect(tileAt(g, 3, 0).immobile_turns).toBe(1);
+    expect(gameView(g, "Attacker").board.tiles.find(
+      (tile) => tile.coord.q === 3 && tile.coord.r === 0,
+    )?.piece).toBeNull();
+    expect(() =>
+      send(g, "Defender", { type: "place", kind: "FW", coord: at(3, 0) }),
+    ).toThrow("不動");
+  });
+
+  it("バックアップ駒のマスは配置衝突でも消えず、不動化されない", () => {
+    const g = inPlanning();
+    for (const board of [
+      g.board,
+      g.player_boards.attacker,
+      g.player_boards.defender,
+    ]) {
+      board.tiles.find((tile) => tile.coord.q === 2 && tile.coord.r === 0)!.piece =
+        "Distributed";
+    }
+
+    expect(() =>
+      send(g, "Attacker", { type: "place", kind: "Attack", coord: at(1, 0) }),
+    ).toThrow("そこには置けません");
+    expect(() =>
+      send(g, "Defender", { type: "place", kind: "FW", coord: at(1, 0) }),
+    ).toThrow("そこには置けません");
+
+    // 統合時にも、既存のバックアップを衝突対象として扱わない。
+    g.player_boards.attacker.tiles.find(
+      (tile) => tile.coord.q === 1 && tile.coord.r === 0,
+    )!.piece = "Attack";
+    g.player_boards.defender.tiles.find(
+      (tile) => tile.coord.q === 1 && tile.coord.r === 0,
+    )!.piece = "FW";
+    confirmBoth(g);
+
+    expect(tileAt(g, 1, 0).piece).toBe("Backup");
+    expect(tileAt(g, 1, 0).immobile_turns).toBe(0);
   });
 
   it("1ターンに3個まで。次のターンで数が戻る", () => {
@@ -323,7 +400,14 @@ describe("勝敗", () => {
 
   it("バックアップ駒がなくなったあと、核サーバーに当て続けると攻撃側の勝ち", () => {
     const g = inPlanning();
-    for (const [q, r] of backups) tileAt(g, q, r).piece = null;
+    for (const [q, r] of backups) {
+      tileAt(g, q, r).piece = null;
+      for (const side of ["attacker", "defender"] as const) {
+        g.player_boards[side].tiles.find(
+          (tile) => tile.coord.q === q && tile.coord.r === r,
+        )!.piece = null;
+      }
+    }
     placeAttackPiece(g, 4, 0);
     send(g, "Attacker", { type: "toggle_flag", coord: at(0, 0) });
     confirmBoth(g);
@@ -360,5 +444,133 @@ describe("保存データの検査", () => {
     const old: Record<string, unknown> = { ...newGame() };
     delete old.version;
     expect(() => parseGame(old)).toThrow("不正");
+  });
+});
+
+describe("FWとDDoSスクラビング", () => {
+  it("FWの周囲のバリアが攻撃を1回防ぐ", () => {
+    const g = inPlanning();
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(2, 0) });
+    send(g, "Defender", { type: "place", kind: "Vpn", coord: at(3, 0) });
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+    send(g, "Attacker", { type: "toggle_flag", coord: at(3, 0) });
+
+    expect(
+      gameView(g, "Defender").board.tiles.find(
+        (tile) => tile.coord.q === 3 && tile.coord.r === 0,
+      )?.barrier,
+    ).toBe(0);
+    confirmBoth(g);
+    expect(pieceAt(g, 3, 0)).toBe("Vpn");
+    expect(tileAt(g, 3, 0).barrier).toBe(0);
+  });
+
+  it("スクラビング配置後の確定で周囲のランサムウェアを破壊し、マスを不動にしない", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+    send(g, "Defender", { type: "place", kind: "Vpn", coord: at(2, 0) });
+    confirmBoth(g);
+    send(g, "Defender", {
+      type: "place",
+      kind: "DDoSScrubbing",
+      coord: at(3, 0),
+    });
+
+    expect(pieceAt(g, 4, 0)).toBe("Attack");
+    confirmBoth(g);
+    expect(pieceAt(g, 4, 0)).toBeNull();
+    expect(tileAt(g, 4, 0).immobile_turns).toBe(0);
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+  });
+
+  it("スクラビングはワームやスパイウェアを破壊しない", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Anonymous", coord: at(4, 0) });
+    send(g, "Defender", { type: "place", kind: "Vpn", coord: at(2, 0) });
+    confirmBoth(g);
+    send(g, "Defender", {
+      type: "place",
+      kind: "DDoSScrubbing",
+      coord: at(3, 0),
+    });
+    confirmBoth(g);
+
+    expect(pieceAt(g, 4, 0)).toBe("Anonymous");
+  });
+
+  it("スクラビングの隣にFWが2個あれば3駒の周囲に2回分のバリアを付与する", () => {
+    const g = inPlanning();
+    send(g, "Defender", {
+      type: "place",
+      kind: "DDoSScrubbing",
+      coord: at(1, 1),
+    });
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(2, 1) });
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(0, 2) });
+
+    expect(tileAt(g, 1, 0).barrier).toBe(0);
+    confirmBoth(g);
+    expect(tileAt(g, 1, 0).barrier).toBe(2);
+    expect(tileAt(g, 3, 1).barrier).toBe(0);
+    expect(
+      gameView(g, "Attacker").board.tiles.find(
+        (tile) => tile.coord.q === 1 && tile.coord.r === 0,
+      )?.barrier,
+    ).toBe(0);
+  });
+
+  it("FWを先に置いた場合も確定後にシナジーのバリアを付与する", () => {
+    const g = inPlanning();
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(2, 0) });
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(0, 2) });
+    send(g, "Defender", {
+      type: "place",
+      kind: "DDoSScrubbing",
+      coord: at(1, 1),
+    });
+
+    expect(tileAt(g, 1, 0).barrier).toBe(0);
+    expect(tileAt(g, 0, 1).barrier).toBe(0);
+    confirmBoth(g);
+    expect(tileAt(g, 1, 0).barrier).toBe(2);
+    expect(tileAt(g, 0, 1).barrier).toBe(2);
+  });
+
+  it("FWは確定後に周囲の会社側の駒だけにバリアを付与する", () => {
+    const g = inPlanning();
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(2, 0) });
+    send(g, "Defender", { type: "place", kind: "Vpn", coord: at(3, 0) });
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+
+    expect(tileAt(g, 3, 0).barrier).toBe(0);
+    confirmBoth(g);
+    expect(tileAt(g, 3, 0).barrier).toBe(1);
+    expect(tileAt(g, 2, 1).barrier).toBe(0);
+    expect(tileAt(g, 4, 0).barrier).toBe(0);
+  });
+
+  it("複数のFWの範囲が重なるとバリアが加算される", () => {
+    const g = inPlanning();
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(2, 0) });
+    confirmBoth(g);
+    expect(tileAt(g, 1, 0).barrier).toBe(1);
+
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(1, 1) });
+    confirmBoth(g);
+    expect(tileAt(g, 1, 0).barrier).toBe(2);
+  });
+
+  it("FWはゲーム全体で5個まで", () => {
+    const g = inPlanning();
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(2, 0) });
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(3, 0) });
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(4, 0) });
+    confirmBoth(g);
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(4, -1) });
+    send(g, "Defender", { type: "place", kind: "FW", coord: at(3, -1) });
+
+    expect(() =>
+      send(g, "Defender", { type: "place", kind: "FW", coord: at(2, -1) }),
+    ).toThrow("上限");
   });
 });

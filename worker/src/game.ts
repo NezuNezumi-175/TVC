@@ -9,7 +9,10 @@ type Tile = {
   immobile_turns: number;
   is_core: boolean;
   scan_immune: boolean;
+  barrier: number;
+  placed_turn: number;
 };
+type Board = { tiles: Tile[] };
 type ScanResult = { center: Coord; count: number };
 type ScanRecord = { turn: number; result: ScanResult };
 export type Game = {
@@ -17,7 +20,10 @@ export type Game = {
   placed_kinds_this_turn: Partial<Record<PieceKind, number>>;
   placed_kinds_total: Partial<Record<PieceKind, number>>;
   last_placed_turn: Partial<Record<PieceKind, number>>;
-  board: { tiles: Tile[] };
+  /** 組み込み後の共有盤面（Wboard） */
+  board: Board;
+  /** 現ラウンドの各プレイヤーの仮盤面（Pboard） */
+  player_boards: { attacker: Board; defender: Board };
   flags: { attacker: Coord[]; defender: Coord[] };
   scan_budget: { attacker: number; defender: number };
   phase:
@@ -66,6 +72,19 @@ function randomIndex(limit: number): number {
 const indexOf = (g: Game, c: Coord) =>
   g.board.tiles.findIndex((t) => key(t.coord) === key(c));
 const tileOf = (g: Game, c: Coord) => g.board.tiles[indexOf(g, c)];
+const tileOfBoard = (board: Board, c: Coord) =>
+  board.tiles.find((tile) => key(tile.coord) === key(c));
+const boardForSide = (g: Game, side: Side) =>
+  g.player_boards[side.toLowerCase() as "attacker" | "defender"];
+const cloneBoard = (board: Board): Board => ({
+  tiles: board.tiles.map((tile) => ({ ...tile, coord: { ...tile.coord } })),
+});
+const refreshPlayerBoards = (g: Game) => {
+  g.player_boards = {
+    attacker: cloneBoard(g.board),
+    defender: cloneBoard(g.board),
+  };
+};
 const hexDist = (a: Coord, b: Coord) =>
   (Math.abs(a.q - b.q) +
     Math.abs(a.r - b.r) +
@@ -75,7 +94,7 @@ const hexDist = (a: Coord, b: Coord) =>
 /** 自陣営の駒から、置ける距離（隣は1、2マス先は2）にあるか */
 const reachable = (g: Game, c: Coord, side: Side, range: PlacementRange) => {
   const want = range === "TwoAway" ? 2 : 1;
-  return g.board.tiles.some(
+  return boardForSide(g, side).tiles.some(
     (t) => t.piece && sideOf(t.piece) === side && hexDist(t.coord, c) <= want,
   );
 };
@@ -86,8 +105,8 @@ const nextAvailableTurn = (g: Game, kind: PieceKind): number => {
   const last = g.last_placed_turn[kind];
   return cooldown === undefined || last === undefined ? 1 : last + cooldown;
 };
-const attackCount = (g: Game, side: Side) => {
-  const baseCount = g.board.tiles.reduce(
+const attackCount = (g: Game, side: Side, board: Board = g.board) => {
+  const baseCount = board.tiles.reduce(
     (sum, t) =>
       t.piece && sideOf(t.piece) === side
         ? sum + PIECES[t.piece].attackWeight
@@ -96,10 +115,10 @@ const attackCount = (g: Game, side: Side) => {
   );
   if (side !== "Attacker") return baseCount;
 
-  const trojanBonuses = g.board.tiles.reduce((sum, t) => {
+  const trojanBonuses = board.tiles.reduce((sum, t) => {
     if (t.piece !== "Trojan") return sum;
     const adjacentRansomware = neighbors(t.coord).filter(
-      (coord) => tileOf(g, coord)?.piece === "Attack",
+      (coord) => tileOfBoard(board, coord)?.piece === "Attack",
     ).length;
     return sum + (adjacentRansomware >= 4 ? 4 : 0);
   }, 0);
@@ -110,19 +129,26 @@ const ensure: (ok: unknown, message: string) => asserts ok = (ok, message) => {
 };
 
 export function newGame(): Game {
+  const board: Board = {
+    tiles: coords.map((c) => ({
+      coord: { ...c },
+      piece: null,
+      immobile_turns: 0,
+      is_core: c.q === 0 && c.r === 0,
+      scan_immune: false,
+      barrier: 0,
+      placed_turn: 0,
+    })),
+  };
   return {
     version: GAME_VERSION,
     placed_kinds_this_turn: {},
     placed_kinds_total: {},
     last_placed_turn: {},
-    board: {
-      tiles: coords.map((c) => ({
-        coord: { ...c },
-        piece: null,
-        immobile_turns: 0,
-        is_core: c.q === 0 && c.r === 0,
-        scan_immune: false,
-      })),
+    board,
+    player_boards: {
+      attacker: cloneBoard(board),
+      defender: cloneBoard(board),
     },
     flags: { attacker: [], defender: [] },
     scan_budget: { attacker: 3, defender: 3 },
@@ -136,14 +162,70 @@ export function newGame(): Game {
   };
 }
 
-function place(g: Game, c: Coord, p: PieceKind) {
-  const t = tileOf(g, c);
+function place(g: Game, c: Coord, p: PieceKind, board: Board = g.board) {
+  const t = tileOfBoard(board, c);
   ensure(t, "そのタイルは盤面にありません");
   ensure(!t.is_core, "核サーバーのタイルには置けません");
   ensure(t.immobile_turns === 0, "不動タイルには置けません");
   ensure(!t.piece, "そこには置けません");
   t.piece = p;
   t.scan_immune = p === "Anonymous";
+  t.placed_turn = g.turn;
+}
+function grantBarrier(g: Game, center: Coord, strength: number) {
+  for (const coord of neighbors(center)) {
+    const tile = tileOf(g, coord);
+    if (tile?.piece && sideOf(tile.piece) === "Defender")
+      tile.barrier += strength;
+  }
+}
+function ensureBarrier(g: Game, center: Coord, minimum: number) {
+  for (const coord of neighbors(center)) {
+    const tile = tileOf(g, coord);
+    if (tile?.piece && sideOf(tile.piece) === "Defender")
+      tile.barrier = Math.max(tile.barrier, minimum);
+  }
+}
+function resolveBarrierEffects(g: Game) {
+  for (const firewall of g.board.tiles.filter(
+    (tile) => tile.piece === "FW" && tile.placed_turn === g.turn,
+  ))
+    grantBarrier(g, firewall.coord, 1);
+
+  // Newly placed scrubbers or firewalls can activate the synergy in either order.
+  for (const scrubber of g.board.tiles.filter(
+    (tile) => tile.piece === "DDoSScrubbing",
+  )) {
+    const adjacentFirewalls = neighbors(scrubber.coord)
+      .map((neighbor) => tileOf(g, neighbor))
+      .filter((tile) => tile?.piece === "FW");
+    const triggeredThisTurn =
+      scrubber.placed_turn === g.turn ||
+      adjacentFirewalls.some((firewall) => firewall?.placed_turn === g.turn);
+    if (triggeredThisTurn && adjacentFirewalls.length >= 2) {
+      ensureBarrier(g, scrubber.coord, 2);
+      for (const firewall of adjacentFirewalls)
+        ensureBarrier(g, firewall!.coord, 2);
+    }
+  }
+}
+function resolveScrubbing(g: Game) {
+  const destroyed = new Set<string>();
+  for (const scrubber of g.board.tiles.filter(
+    (tile) => tile.piece === "DDoSScrubbing" && tile.placed_turn === g.turn,
+  )) {
+    for (const coord of neighbors(scrubber.coord)) {
+      const tile = tileOf(g, coord);
+      if (tile?.piece === "Attack" || tile?.piece === "DDoS")
+        destroyed.add(key(coord));
+    }
+  }
+  for (const coordKey of destroyed) {
+    const tile = g.board.tiles.find((candidate) => key(candidate.coord) === coordKey);
+    if (!tile) continue;
+    tile.piece = null;
+    tile.scan_immune = false;
+  }
 }
 function scan(g: Game, who: Side, c: Coord): ScanResult {
   ensure(dist(c) <= 5, "そのタイルは盤面にありません");
@@ -160,13 +242,15 @@ function scan(g: Game, who: Side, c: Coord): ScanResult {
   return { center: c, count };
 }
 export function gameView(g: Game, side: Side) {
+  const viewBoard = g.phase === "Planning" ? boardForSide(g, side) : g.board;
   return {
     board: {
-      tiles: g.board.tiles.map((t) => ({
+      tiles: viewBoard.tiles.map((t) => ({
         coord: t.coord,
         is_core: t.is_core,
         immobile_turns: t.immobile_turns,
         piece: t.piece && sideOf(t.piece) === side ? t.piece : null,
+        barrier: side === "Defender" ? t.barrier : 0,
       })),
     },
     phase: g.phase,
@@ -178,7 +262,7 @@ export function gameView(g: Game, side: Side) {
       g.scan_budget[side.toLowerCase() as "attacker" | "defender"],
     my_scan_records:
       g.scan_records[side.toLowerCase() as "attacker" | "defender"],
-    my_attack_count: attackCount(g, side),
+    my_attack_count: attackCount(g, side, viewBoard),
     my_kinds_placed_this_turn: Object.fromEntries(
       Object.entries(g.placed_kinds_this_turn).filter(
         ([k]) => sideOf(k as PieceKind) === side,
@@ -213,9 +297,50 @@ export function gameSummary(g: Game) {
     winner: g.winner,
   };
 }
+function mergePlayerBoards(g: Game) {
+  const attacker = g.player_boards.attacker;
+  const defender = g.player_boards.defender;
+  for (const worldTile of g.board.tiles) {
+    const attackerTile = tileOfBoard(attacker, worldTile.coord)!;
+    const defenderTile = tileOfBoard(defender, worldTile.coord)!;
+    const attackerChanged =
+      attackerTile.piece !== worldTile.piece ||
+      attackerTile.scan_immune !== worldTile.scan_immune;
+    const defenderChanged =
+      defenderTile.piece !== worldTile.piece ||
+      defenderTile.scan_immune !== worldTile.scan_immune;
+
+    if (attackerChanged && defenderChanged) {
+      if (
+        worldTile.piece === null &&
+        !worldTile.is_core &&
+        worldTile.immobile_turns === 0
+      ) {
+        worldTile.scan_immune = false;
+        worldTile.immobile_turns = 1;
+      }
+    } else if (attackerChanged || defenderChanged) {
+      const changedTile = attackerChanged ? attackerTile : defenderTile;
+      const changedSide: Side = attackerChanged ? "Attacker" : "Defender";
+      if (
+        worldTile.piece !== null &&
+        (changedTile.piece === null ||
+          sideOf(worldTile.piece) !== changedSide ||
+          sideOf(changedTile.piece) !== changedSide)
+      )
+        continue;
+      worldTile.piece = changedTile.piece;
+      worldTile.scan_immune = changedTile.scan_immune;
+      worldTile.placed_turn = changedTile.placed_turn;
+    }
+  }
+}
 function endTurn(g: Game) {
   for (const t of g.board.tiles)
     t.immobile_turns = Math.max(0, t.immobile_turns - 1);
+  mergePlayerBoards(g);
+  resolveScrubbing(g);
+  resolveBarrierEffects(g);
   const attackCounts: Record<Side, number> = {
     Attacker: attackCount(g, "Attacker"),
     Defender: attackCount(g, "Defender"),
@@ -233,7 +358,17 @@ function endTurn(g: Game) {
     const t = tileOf(g, h.c);
     if (!t) continue;
     if (t.is_core) {
-      if (h.side === "Attacker" && coreOpen) g.core_hits++;
+      if (h.side !== "Attacker") continue;
+      if (t.barrier > 0) {
+        t.barrier--;
+        continue;
+      }
+      if (coreOpen) g.core_hits++;
+      continue;
+    }
+    if (t.piece && sideOf(t.piece) === h.side) continue;
+    if (t.barrier > 0) {
+      t.barrier--;
       continue;
     }
     if (t.piece && sideOf(t.piece) !== h.side) destroy.add(key(h.c));
@@ -263,6 +398,7 @@ function endTurn(g: Game) {
     g.placed_this_turn = { attacker: 0, defender: 0 };
     g.placed_kinds_this_turn = {};
   }
+  refreshPlayerBoards(g);
 }
 
 export function applyGameMessage(
@@ -332,10 +468,10 @@ export function applyGameMessage(
       ensure(
         reachable(g, c, side, spec.range),
         spec.range === "TwoAway"
-          ? "自分の陣営の駒から2マス先にしか置けません"
+          ? "自分の陣営の駒から2マス以内に置いてください"
           : "自分の陣営の駒の隣にしか置けません",
       );
-      place(g, c, kind);
+      place(g, c, kind, boardForSide(g, side));
       g.placed_this_turn[me]++;
       g.placed_kinds_this_turn[kind] =
         (g.placed_kinds_this_turn[kind] ?? 0) + 1;
@@ -347,7 +483,7 @@ export function applyGameMessage(
       active("Planning");
       ensure(side === "Attacker", "匿名駒を持っているのは攻撃側だけです");
       {
-        const t = tileOf(g, c);
+        const t = tileOfBoard(boardForSide(g, side), c);
         ensure(t, "そのタイルは盤面にありません");
         ensure(t.piece === "Anonymous", "匿名駒ではありません");
         t.piece = "Distributed";
@@ -373,7 +509,10 @@ export function applyGameMessage(
       g.confirmed[me] = true;
       if (g.confirmed.attacker && g.confirmed.defender) {
         g.confirmed = { attacker: false, defender: false };
-        if (g.phase === "InitialScan") g.phase = "Planning";
+        if (g.phase === "InitialScan") {
+          g.phase = "Planning";
+          refreshPlayerBoards(g);
+        }
         else endTurn(g);
       }
       break;
@@ -391,6 +530,12 @@ export function parseGame(raw: unknown): Game {
   );
   ensure(g.version === GAME_VERSION, "保存されたゲーム状態が不正です");
   g.placed_kinds_total ??= {};
+  if (
+    !g.player_boards ||
+    !Array.isArray(g.player_boards.attacker?.tiles) ||
+    !Array.isArray(g.player_boards.defender?.tiles)
+  )
+    refreshPlayerBoards(g);
   ensure(
     [
       "AttackerStart",
@@ -410,6 +555,8 @@ export function parseGame(raw: unknown): Game {
         Number.isInteger(tile.coord.r),
       "保存されたゲーム状態が不正です",
     );
+    tile.barrier ??= 0;
+    tile.placed_turn ??= 0;
     ensure(
       dist(tile.coord) <= 5 && !found.has(key(tile.coord)),
       "保存されたゲーム状態が不正です",
@@ -425,5 +572,34 @@ export function parseGame(raw: unknown): Game {
     found.size === coords.length && coords.every((c) => found.has(key(c))),
     "保存されたゲーム状態が不正です",
   );
+  for (const playerBoard of [
+    g.player_boards.attacker,
+    g.player_boards.defender,
+  ]) {
+    ensure(
+      playerBoard.tiles.length === coords.length,
+      "保存されたゲーム状態が不正です",
+    );
+    const playerCoords = new Set<string>();
+    for (const tile of playerBoard.tiles) {
+      ensure(
+        tile &&
+          tile.coord &&
+          Number.isInteger(tile.coord.q) &&
+          Number.isInteger(tile.coord.r) &&
+          found.has(key(tile.coord)) &&
+          !playerCoords.has(key(tile.coord)) &&
+          (tile.piece === null || isPieceKind(tile.piece)),
+        "保存されたゲーム状態が不正です",
+      );
+      playerCoords.add(key(tile.coord));
+      tile.barrier ??= 0;
+      tile.placed_turn ??= 0;
+    }
+    ensure(
+      playerCoords.size === coords.length,
+      "保存されたゲーム状態が不正です",
+    );
+  }
   return g;
 }

@@ -7,6 +7,8 @@ export type PieceKind =
   | "DDoS"
   | "Trojan"
   | "Vpn"
+  | "FW"
+  | "DDoSScrubbing"
   | "Secure"
   | "AntiVirus"
   | "Backup";
@@ -28,6 +30,7 @@ export interface TileView {
   is_core: boolean;
   immobile_turns: number;
   piece: PieceKind | null;
+  barrier: number;
 }
 
 export interface BoardView {
@@ -109,6 +112,8 @@ export function sideOfPiece(kind: PieceKind): Side {
     case "Trojan":
       return "Attacker";
     case "Vpn":
+    case "FW":
+    case "DDoSScrubbing":
     case "Secure":
     case "AntiVirus":
     case "Backup":

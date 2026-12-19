@@ -22,6 +22,8 @@ const PIECE_OPTIONS: Record<Side, { kind: PieceKind; label: string }[]> = {
   ],
   Defender: [
     { kind: "Vpn", label: "EDR" },
+    { kind: "FW", label: "FW" },
+    { kind: "DDoSScrubbing", label: "DDoSスクラビング" },
     { kind: "Secure", label: "通信解析" },
     { kind: "AntiVirus", label: "逆探知" },
   ],
@@ -245,7 +247,11 @@ export default function HexGameScreen({
                       busy ||
                       game.waiting_for_opponent ||
                       (option.kind === "Trojan" &&
-                        (game.my_next_available_turn.Trojan ?? 1) > game.turn)
+                        (game.my_next_available_turn.Trojan ?? 1) > game.turn) ||
+                      (option.kind === "FW" &&
+                        (game.my_kinds_placed_total.FW ?? 0) >= 5) ||
+                      (option.kind === "DDoSScrubbing" &&
+                        (game.my_kinds_placed_total.DDoSScrubbing ?? 0) >= 2)
                     }
                     onClick={() => setSelectedPiece(option.kind)}
                     style={{
@@ -261,7 +267,11 @@ export default function HexGameScreen({
                     {option.label} (
                     {option.kind === "DDoS"
                       ? `${game.my_kinds_placed_total.DDoS ?? 0}/3`
-                      : (pieceCounts[option.kind] ?? 0)}
+                      : option.kind === "FW"
+                        ? `${game.my_kinds_placed_total.FW ?? 0}/5`
+                        : option.kind === "DDoSScrubbing"
+                          ? `${game.my_kinds_placed_total.DDoSScrubbing ?? 0}/2`
+                          : (pieceCounts[option.kind] ?? 0)}
                     )
                   </button>
                 ))}
