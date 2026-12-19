@@ -15,7 +15,6 @@
     "dev:company-frontend": "npm --prefix company-frontend run dev",
     "queue:create": "wrangler queues create cvc-company-events --config company-worker/wrangler.toml",
     "queue:create:dlq": "wrangler queues create cvc-company-events-dlq --config company-worker/wrangler.toml",
-    "bucket:create": "wrangler r2 bucket create cvc-company-archive --config monitoring-worker/wrangler.toml",
     "deploy:monitoring": "wrangler deploy --config monitoring-worker/wrangler.toml",
     "deploy:company": "npm run build:company-frontend && wrangler deploy --config company-worker/wrangler.toml",
     "deploy": "npm run build && wrangler deploy --config game-worker/wrangler.toml",

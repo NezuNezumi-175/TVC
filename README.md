@@ -111,7 +111,7 @@ npm run deploy           # ビルドしてCloudflareへデプロイ
 
 - `game-worker/`: 既存ゲームAPI、Room DO、Queue producer
 - `company-worker/`: 仮想企業の状態、Company DO、Queue consumer
-- `monitoring-worker/`: 監視API、ログ・インシデント保存、Analytics Engine、R2アーカイブ
+- `monitoring-worker/`: 監視API、ログ・インシデント保存、Analytics Engine
 
 Worker間の経路は Game → Queue → Company → Monitoring です。ゲーム画面の「企業インフラ」は盤面状態の影響を可視化し続けます。社内管理画面は別アプリとして `/rooms/<ROOM_ID>/virtual_company/home` から開き、Company Workerの静的Assetsで配信します。管理APIはGame Workerで参加トークンを確認してCompany Workerへ渡します。
 
@@ -131,7 +131,7 @@ Worker間の経路は Game → Queue → Company → Monitoring です。ゲー�
 
 ### 第4段階：監視履歴とメトリクス
 
-Monitoring Worker専用D1にイベント履歴と最新スナップショットを保存し、Analytics Engineにシミュレーション値と実測したWorker処理時間を書き込みます。イベントと対応する状態はRoom別のR2オブジェクトにもアーカイブします。負荷が高い仮想ノードにはインシデントを作成し、回復時に解決状態へ移します。ダッシュボードはノード、インシデント、直近ログを5秒ごとに再取得します。
+Monitoring Worker専用D1にイベント履歴（イベントpayloadを含む）と最新スナップショットを保存し、Analytics Engineにシミュレーション値と実測したWorker処理時間を書き込みます。負荷が高い仮想ノードにはインシデントを作成し、回復時に解決状態へ移します。ダッシュボードはノード、インシデント、直近ログを5秒ごとに再取得します。
 
 ### 第5段階：仮想企業データ
 
@@ -188,25 +188,25 @@ npm run dev:worker
 
 ### Cloudflareへデプロイ
 
-Queue、DLQ、R2 bucket、専用D1を一度作成し、`monitoring-worker/wrangler.toml` と `company-worker/wrangler.toml` の `database_id` を同じD1作成結果に置き換えてからmigrationを適用します。監視、Company、Gameの順にデプロイします。各隣接Workerに同じ長いランダム値を秘密情報として登録します。
+Queue、DLQ、専用D1を一度作成し、`monitoring-worker/wrangler.toml` と `company-worker/wrangler.toml` の `database_id` を同じD1作成結果に置き換えてからmigrationを適用します。監視、Company、Gameの順にデプロイします。各隣接Workerに同じ長いランダム値を秘密情報として登録します。
 
 ```powershell
 npm run queue:create
 npm run queue:create:dlq
-npm run bucket:create
 npx wrangler d1 create cracker-vs-company-monitoring --config monitoring-worker/wrangler.toml
+npm run db:remote
 npm run db:company-remote
-npx wrangler secret put INTERNAL_TOKEN --config monitoring-worker/wrangler.toml
 npm run deploy:monitoring
+npx wrangler secret put INTERNAL_TOKEN --config monitoring-worker/wrangler.toml
+npm run deploy:company
 npx wrangler secret put MONITORING_INTERNAL_TOKEN --config company-worker/wrangler.toml
 npx wrangler secret put INTERNAL_TOKEN --config company-worker/wrangler.toml
 npx wrangler secret put COMPANY_BOOTSTRAP_KEY --config company-worker/wrangler.toml
-npm run deploy:company
-npx wrangler secret put COMPANY_INTERNAL_TOKEN --config game-worker/wrangler.toml
 npm run deploy
+npx wrangler secret put COMPANY_INTERNAL_TOKEN --config game-worker/wrangler.toml
 ```
 
-本番用トークンにはローカル開発用の値を使わないでください。Queue等を作成済みの場合は作成コマンドを繰り返さず、Monitoring、Company、Game Workerの順にデプロイします。
+先に各Workerを一度デプロイしてからSecretを登録します。`wrangler secret put` はSecretを含む新しいWorkerバージョンを作成して即時デプロイするためです。`MONITORING_INTERNAL_TOKEN` はMonitoring側の `INTERNAL_TOKEN` と同じ値、Game側の `COMPANY_INTERNAL_TOKEN` はCompany側の `INTERNAL_TOKEN` と同じ値にします。本番用トークンにはローカル開発用の値を使わないでください。Queue等を作成済みの場合は作成コマンドを繰り返さず、Monitoring、Company、Game Workerの順にデプロイします。
 
 初期設定キーは本番環境用に生成した長いランダム値を設定し、社内の初期管理者だけに安全な方法で共有してください。Roomごとの初回登録後、そのRoomの初期設定画面は閉じます。管理者は社内ポータルの「アカウント管理」からアカウントを追加・停止できます。
 
@@ -223,7 +223,7 @@ npm run deploy
 - `company-worker/src/features/`: 社内認証、業務API、監視、シミュレーション
 - `company-worker/src/durable-objects/`, `src/queues/`, `src/systems/`: 永続状態、Queue処理、企業システム定義
 - `company-frontend/src/app/`, `src/features/`, `src/shared/`: 画面構成、機能別UI、共通API
-- `monitoring-worker/src/index.ts`: Monitoring API、D1/Analytics Engine/R2処理
+- `monitoring-worker/src/index.ts`: Monitoring API、D1/Analytics Engine処理
 - `shared/`: Worker間イベントと企業状態の契約
 - `game-worker/wrangler.toml`, `company-worker/wrangler.toml`, `monitoring-worker/wrangler.toml`: Worker別設定
 - `database/migrations/`: D1スキーマ変更
