@@ -21,6 +21,7 @@ export default function TitlePage() {
       <nav className="title-actions" aria-label="メニュー">
         <button className="start-button" onClick={() => navigate('/summary')}>はじめる</button>
         <button className="tutorial-button" onClick={() => navigate('/tutorial')}>チュートリアル</button>
+        <button className="tutorial-button" onClick={() => navigate('/security-guide')}>セキュリティ解説</button>
       </nav>
     </main>
   )

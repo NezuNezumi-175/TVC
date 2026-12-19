@@ -16,6 +16,7 @@ import TutorialAttackerPiecesPage from './pages/tutorial/TutorialAttackerPiecesP
 import TutorialCompanyPiecesPage from './pages/tutorial/TutorialCompanyPiecesPage'
 import TutorialPracticePage from './pages/tutorial/TutorialPracticePage'
 import TutorialFlagPracticePage from './pages/tutorial/TutorialFlagPracticePage'
+import SecurityGuidePage from './pages/security-guide/SecurityGuidePage'
 
 import './styles/global.css'
 import './styles/header.css'
@@ -27,6 +28,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<TitlePage />} />
+        <Route path="/security-guide" element={<SecurityGuidePage />} />
         <Route path="/summary" element={<SummaryPage />} />
         <Route path="/tutorial" element={<TutorialSideSelectPage />} />
         <Route path="/tutorial/overview" element={<TutorialPage />} />

@@ -50,7 +50,6 @@ export interface HexBoardProps {
 
 export default function HexBoard({
   board,
-  coreHits,
   currentTurn,
   attackEvents = [],
   selectedCoord = null,
