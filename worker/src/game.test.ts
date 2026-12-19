@@ -200,6 +200,41 @@ describe("駒の配置", () => {
     expect(tileAt(g, 1, 0).immobile_turns).toBe(0);
   });
 
+  it("確定前の仮置きは取り消せて、配置枠と駒の上限が戻る", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "DDoS", coord: at(4, 0) });
+    expect(gameView(g, "Attacker").board.tiles.find(
+      (tile) => tile.coord.q === 4 && tile.coord.r === 0,
+    )?.can_cancel).toBe(true);
+    expect(gameView(g, "Attacker").my_attack_count).toBe(2);
+    expect(gameView(g, "Attacker").my_placements_left).toBe(2);
+
+    send(g, "Attacker", { type: "cancel_place", coord: at(4, 0) });
+    expect(gameView(g, "Attacker").my_attack_count).toBe(0);
+    expect(gameView(g, "Attacker").my_placements_left).toBe(3);
+    expect(gameView(g, "Attacker").my_kinds_placed_total.DDoS).toBeUndefined();
+    expect(pieceAt(g, 4, 0)).toBeNull();
+
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+    expect(pieceAt(g, 4, 0)).toBe("Attack");
+  });
+
+  it("確定後は仮置きを取り消せない", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+    send(g, "Attacker", { type: "confirm" });
+
+    expect(() =>
+      send(g, "Attacker", { type: "cancel_place", coord: at(4, 0) }),
+    ).toThrow("すでに確定");
+    expect(gameView(g, "Attacker").board.tiles.find(
+      (tile) => tile.coord.q === 4 && tile.coord.r === 0,
+    )?.can_cancel).toBe(false);
+
+    send(g, "Defender", { type: "confirm" });
+    expect(tileAt(g, 4, 0).piece).toBe("Attack");
+  });
+
   it("1ターンに3個まで。次のターンで数が戻る", () => {
     const g = inPlanning();
     for (const [q, r] of [

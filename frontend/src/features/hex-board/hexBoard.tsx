@@ -61,6 +61,7 @@ export default function HexBoard({
           immobile_turns: 0,
           piece: null,
           barrier: 0,
+          can_cancel: false,
         }));
 
   const latestScanByCoord = new Map<string, ScanRecord>();
@@ -186,6 +187,21 @@ export default function HexBoard({
                     fill="#ffffff"
                   >
                     {pieceInfo.short}
+                  </text>
+                </g>
+              )}
+
+              {tile.can_cancel && (
+                <g transform={`translate(${center.x + 15}, ${center.y + 14})`}>
+                  <circle r={7} fill="#7f1d1d" stroke="#fecaca" strokeWidth={1} />
+                  <text
+                    y={3}
+                    textAnchor="middle"
+                    fontSize="9"
+                    fontWeight="bold"
+                    fill="#fff"
+                  >
+                    ×
                   </text>
                 </g>
               )}

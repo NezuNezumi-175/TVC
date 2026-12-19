@@ -101,6 +101,10 @@ export default function HexGameScreen({
     }
 
     if (game.phase === "Planning") {
+      if (tile.can_cancel) {
+        void runAction({ type: "cancel_place", coord });
+        return;
+      }
       // 駒を選んでいる間は左クリックで配置、選んでいないときはマーカー切り替え
       if (selectedPiece) {
         void runAction({ type: "place", kind: selectedPiece, coord });
@@ -223,6 +227,9 @@ export default function HexGameScreen({
             <div
               style={{ display: "flex", flexDirection: "column", gap: "8px" }}
             >
+              <span style={{ color: "#cbd5e1", fontSize: "12px" }}>
+                確定前は自分の仮置き駒を再クリックすると取り消せます
+              </span>
               <strong style={{ fontSize: "14px" }}>配置する駒</strong>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
                 <button

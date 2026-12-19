@@ -251,6 +251,12 @@ export function gameView(g: Game, side: Side) {
         immobile_turns: t.immobile_turns,
         piece: t.piece && sideOf(t.piece) === side ? t.piece : null,
         barrier: side === "Defender" ? t.barrier : 0,
+        can_cancel:
+          g.phase === "Planning" &&
+          !g.confirmed[side.toLowerCase() as "attacker" | "defender"] &&
+          t.piece !== null &&
+          sideOf(t.piece) === side &&
+          tileOf(g, t.coord)?.piece === null,
       })),
     },
     phase: g.phase,
@@ -490,6 +496,36 @@ export function applyGameMessage(
         t.scan_immune = false;
       }
       break;
+    case "cancel_place": {
+      active("Planning");
+      const playerBoard = boardForSide(g, side);
+      const playerTile = tileOfBoard(playerBoard, c);
+      const worldTile = tileOf(g, c);
+      ensure(playerTile && worldTile, "そのタイルは盤面にありません");
+      ensure(
+        worldTile.piece === null &&
+          playerTile.piece !== null &&
+          sideOf(playerTile.piece) === side,
+        "取り消せる仮置きの駒がありません",
+      );
+
+      const kind = playerTile.piece;
+      playerTile.piece = null;
+      playerTile.scan_immune = worldTile.scan_immune;
+      playerTile.placed_turn = worldTile.placed_turn;
+      g.placed_this_turn[me] = Math.max(0, g.placed_this_turn[me] - 1);
+      for (const record of [
+        g.placed_kinds_this_turn,
+        g.placed_kinds_total,
+      ]) {
+        const count = (record[kind] ?? 0) - 1;
+        if (count <= 0) delete record[kind];
+        else record[kind] = count;
+      }
+      if (g.last_placed_turn[kind] === g.turn)
+        delete g.last_placed_turn[kind];
+      break;
+    }
     case "toggle_flag":
       active("Planning");
       ensure(dist(c) <= 5, "そのタイルは盤面にありません");

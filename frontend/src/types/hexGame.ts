@@ -31,6 +31,7 @@ export interface TileView {
   immobile_turns: number;
   piece: PieceKind | null;
   barrier: number;
+  can_cancel: boolean;
 }
 
 export interface BoardView {
@@ -93,6 +94,7 @@ export type ClientMessage =
   | { type: "place_backup"; coord: Coord }
   | { type: "scan"; coord: Coord }
   | { type: "place"; kind: PieceKind; coord: Coord }
+  | { type: "cancel_place"; coord: Coord }
   | { type: "transform"; coord: Coord }
   | { type: "toggle_flag"; coord: Coord }
   | { type: "confirm" };
