@@ -202,13 +202,10 @@ describe("駒の配置", () => {
 });
 
 describe("トロイの木馬", () => {
-  it("隣には置けず、自分の駒からちょうど2マス先に置ける", () => {
+  it("隣接マスにも、最大2マス先にも置ける", () => {
     const g = inPlanning();
-    expect(() =>
-      send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(4, 0) }),
-    ).toThrow("2マス先");
-    send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(3, 0) });
-    expect(pieceAt(g, 3, 0)).toBe("Trojan");
+    send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(4, 0) });
+    expect(pieceAt(g, 4, 0)).toBe("Trojan");
   });
 
   it("2マス先なら、一直線でなくてもよい", () => {
@@ -255,6 +252,20 @@ describe("トロイの木馬", () => {
       coord: at(2, 0),
     });
     expect(pieceAt(g, 2, 0)).toBe("Distributed");
+  });
+
+  it("Trojanの周囲にAttackが4個あれば攻撃回数が4増える", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(3, 0) });
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, 0) });
+    confirmBoth(g);
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(4, -1) });
+    confirmBoth(g);
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(3, -1) });
+    confirmBoth(g);
+    send(g, "Attacker", { type: "place", kind: "Attack", coord: at(2, 0) });
+
+    expect(gameView(g, "Attacker").my_attack_count).toBe(8);
   });
 });
 

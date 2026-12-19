@@ -22,6 +22,7 @@ const PIECE_LABEL: Record<PieceKind, { short: string; fill: string }> = {
   Anonymous: { short: "匿", fill: "#a855f7" },
   Attack: { short: "攻", fill: "#ef4444" },
   DDoS: { short: "D", fill: "#dc2626" },
+  Trojan: { short: "T", fill: "#b91c1c" },
   Vpn: { short: "VPN", fill: "#0ea5e9" },
   Secure: { short: "探", fill: "#06b6d4" },
   AntiVirus: { short: "防", fill: "#10b981" },

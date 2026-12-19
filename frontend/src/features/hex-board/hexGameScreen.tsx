@@ -18,6 +18,7 @@ const PIECE_OPTIONS: Record<Side, { kind: PieceKind; label: string }[]> = {
     { kind: "Anonymous", label: "スパイウェア" },
     { kind: "Attack", label: "ランサムウェア" },
     { kind: "DDoS", label: "DDoS" },
+    { kind: "Trojan", label: "トロイの木馬" },
   ],
   Defender: [
     { kind: "Vpn", label: "EDR" },
@@ -193,6 +194,15 @@ export default function HexGameScreen({
             <strong>残り配置数:</strong> {game.my_placements_left}
             <br />
             <strong>探知残り回数:</strong> {game.my_scans_remaining}
+            {mySide === "Attacker" && (
+              <>
+                <br />
+                <strong>トロイの木馬:</strong>{" "}
+                {(game.my_next_available_turn.Trojan ?? 1) <= game.turn
+                  ? "使用可能"
+                  : `次に使えるのは${game.my_next_available_turn.Trojan}ターン目`}
+              </>
+            )}
             {mySide === "Defender" && (
               <>
                 <br />
@@ -231,7 +241,12 @@ export default function HexGameScreen({
                   <button
                     key={option.kind}
                     type="button"
-                    disabled={busy || game.waiting_for_opponent}
+                    disabled={
+                      busy ||
+                      game.waiting_for_opponent ||
+                      (option.kind === "Trojan" &&
+                        (game.my_next_available_turn.Trojan ?? 1) > game.turn)
+                    }
                     onClick={() => setSelectedPiece(option.kind)}
                     style={{
                       padding: "6px 10px",

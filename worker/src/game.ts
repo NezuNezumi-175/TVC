@@ -86,14 +86,25 @@ const nextAvailableTurn = (g: Game, kind: PieceKind): number => {
   const last = g.last_placed_turn[kind];
   return cooldown === undefined || last === undefined ? 1 : last + cooldown;
 };
-const attackCount = (g: Game, side: Side) =>
-  g.board.tiles.reduce(
+const attackCount = (g: Game, side: Side) => {
+  const baseCount = g.board.tiles.reduce(
     (sum, t) =>
       t.piece && sideOf(t.piece) === side
         ? sum + PIECES[t.piece].attackWeight
         : sum,
     0,
   );
+  if (side !== "Attacker") return baseCount;
+
+  const trojanBonuses = g.board.tiles.reduce((sum, t) => {
+    if (t.piece !== "Trojan") return sum;
+    const adjacentRansomware = neighbors(t.coord).filter(
+      (coord) => tileOf(g, coord)?.piece === "Attack",
+    ).length;
+    return sum + (adjacentRansomware >= 4 ? 4 : 0);
+  }, 0);
+  return baseCount + trojanBonuses;
+};
 const ensure: (ok: unknown, message: string) => asserts ok = (ok, message) => {
   if (!ok) throw new Error(message);
 };
