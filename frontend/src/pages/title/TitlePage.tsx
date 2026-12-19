@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom'
 import footmanImage from '../../assets/footman.webp'
 import businessmanImage from '../../assets/businessman.webp'
@@ -10,29 +9,19 @@ export default function TitlePage() {
   return (
     <main className="title-page">
       <div className="title-background" />
-
       <h1 className="game-logo">
         <span className="logo-red">T</span>
         <span className="logo-gray">V</span>
         <span className="logo-blue">C</span>
       </h1>
-
       <section className="title-characters">
-        <div className="title-character title-character-left">
-          <img src={footmanImage} alt="Footman" />
-        </div>
-
-        <div className="title-character title-character-right">
-          <img src={businessmanImage} alt="Businessman" />
-        </div>
+        <div className="title-character title-character-left"><img src={footmanImage} alt="Footman" /></div>
+        <div className="title-character title-character-right"><img src={businessmanImage} alt="Businessman" /></div>
       </section>
-
-      <button
-        className="start-button"
-        onClick={() => navigate('/summary')}
-      >
-        はじめる
-      </button>
+      <nav className="title-actions" aria-label="メニュー">
+        <button className="start-button" onClick={() => navigate('/summary')}>はじめる</button>
+        <button className="tutorial-button" onClick={() => navigate('/tutorial')}>チュートリアル</button>
+      </nav>
     </main>
   )
 }

@@ -104,6 +104,33 @@
   transition: background 0.2s;
 }
 
+.title-actions {
+  position: absolute;
+  bottom: 40px;
+  z-index: 3;
+  display: flex;
+  gap: 12px;
+}
+
+.title-actions .start-button {
+  position: static;
+}
+
+.tutorial-button {
+  padding: 16px 28px;
+  border: 1px solid rgb(255 255 255 / 80%);
+  border-radius: 4px;
+  color: #fff;
+  background: rgb(20 31 42 / 82%);
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.tutorial-button:hover { background: #34495c; }
+.tutorial-button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+
 .start-button:hover {
   background: #444;
 }
@@ -133,8 +160,13 @@
     max-height: 100%;
   }
 
-  .start-button {
+  .title-actions {
     bottom: 24px;
+    gap: 8px;
+  }
+
+  .title-actions .start-button,
+  .tutorial-button {
     padding: 14px 32px;
     font-size: 14px;
   }
