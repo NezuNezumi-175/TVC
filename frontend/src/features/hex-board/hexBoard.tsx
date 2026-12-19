@@ -209,12 +209,21 @@ export default function HexBoard({
               )}
 
               {scanRecord && (
-                <g transform={`translate(${center.x}, ${center.y})`} pointerEvents="none">
-                  <circle r={17} fill="#082f49" fillOpacity={0.94} stroke="#7dd3fc" strokeWidth={2} />
-                  <text y={7} textAnchor="middle" fontSize="22" fontWeight="900" fill="#f0f9ff">
-                    {scanRecord.result.count}
-                  </text>
-                </g>
+                tile.piece === "Secure" ? (
+                  <g transform={`translate(${center.x - 13}, ${center.y - 13})`} pointerEvents="none">
+                    <circle r={9} fill="#082f49" stroke="#7dd3fc" strokeWidth={1.5} />
+                    <text y={3.5} textAnchor="middle" fontSize="10" fontWeight="900" fill="#f0f9ff">
+                      {scanRecord.result.count}
+                    </text>
+                  </g>
+                ) : (
+                  <g transform={`translate(${center.x}, ${center.y})`} pointerEvents="none">
+                    <circle r={17} fill="#082f49" fillOpacity={0.94} stroke="#7dd3fc" strokeWidth={2} />
+                    <text y={7} textAnchor="middle" fontSize="22" fontWeight="900" fill="#f0f9ff">
+                      {scanRecord.result.count}
+                    </text>
+                  </g>
+                )
               )}
 
               {tile.can_cancel && (

@@ -394,12 +394,12 @@ function endTurn(g: Game) {
       t.immobile_turns = 1;
     }
   }
-  if (g.turn % 3 === 0)
-    for (const t of g.board.tiles.filter((t) => t.piece === "Secure"))
-      g.scan_records.defender.push({
-        turn: g.turn,
-        result: scan(g, "Defender", t.coord),
-      });
+  for (const t of g.board.tiles.filter((t) => t.piece === "Secure"))
+    g.scan_records.defender.push({
+        // ターン処理の最後に取得した結果は、次ターンの攻撃フェーズまで表示する。
+        turn: g.turn + 1,
+      result: scan(g, "Defender", t.coord),
+    });
   if (g.core_hits >= 3) {
     g.winner = "Attacker";
     g.phase = "Finished";

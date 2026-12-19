@@ -29,6 +29,37 @@ const PIECE_OPTIONS: Record<Side, { kind: PieceKind; label: string }[]> = {
   ],
 };
 
+const PIECE_DETAILS: Record<PieceKind, { motif: string; description: string; effect: string; color: string }> = {
+  Distributed: { motif: "🪱", description: "ネットワーク内で自分自身を広げるタイプのマルウェアです。", effect: "隣接する空きマスに自陣の駒を配置する足場になります。攻撃回数は増えません。", color: "#f97316" },
+  Anonymous: { motif: "🕵️", description: "正体を隠して活動するスパイウェアです。", effect: "防衛側の探知を1回すり抜けます。攻撃側は後からワームに変えられます。", color: "#a855f7" },
+  Attack: { motif: "🔒", description: "ファイルを使えなくして身代金を要求するランサムウェアです。", effect: "1個につき攻撃回数が1増えます。", color: "#ef4444" },
+  DDoS: { motif: "🌐", description: "大量の通信を送り、サービスを使いにくくする攻撃です。", effect: "1個につき攻撃回数が2増えます。1ターン1個、ゲーム中3個までです。", color: "#dc2626" },
+  Trojan: { motif: "🐴", description: "安全なソフトに見せかけて侵入するトロイの木馬です。", effect: "自陣の駒から2マス以内に配置できます。隣にランサムウェアが4個あると攻撃回数が4増えます。", color: "#b91c1c" },
+  Vpn: { motif: "🛡️", description: "EDRは端末の不審な動きを見つけるための仕組みです。", effect: "防衛側の駒として盤面に配置できます。隣接する空きマスへの配置の足場になります。", color: "#0ea5e9" },
+  FW: { motif: "🧱", description: "ファイアウォールは通信を監視し、不審な通信を防ぎます。", effect: "配置時、隣接する味方駒にバリアを1付与します。", color: "#64748b" },
+  DDoSScrubbing: { motif: "🧹", description: "大量の通信から攻撃データを取り除く仕組みです。", effect: "配置時に隣接するランサムウェアとDDoSを破壊します。隣にFWが2個以上あると、周囲の味方に強いバリアを付与します。", color: "#14b8a6" },
+  Secure: { motif: "🔎", description: "通信内容を調べ、ネットワークの状況を確認します。", effect: "毎ターン、自動で周囲を探知します。探知数は駒の左上に表示されます。", color: "#06b6d4" },
+  AntiVirus: { motif: "🛡️", description: "ウイルスなどの不正なプログラムを見つけて対処するソフトです。", effect: "1個につき防衛側の攻撃回数が1増えます。", color: "#10b981" },
+  Backup: { motif: "💾", description: "データを別に保存して、障害や攻撃に備える仕組みです。", effect: "1個でも残っている間、核サーバーへの攻撃を防ぎます。", color: "#eab308" },
+};
+
+function PieceMotif({ kind }: { kind: PieceKind }) {
+  const detail = PIECE_DETAILS[kind];
+  return (
+    <svg viewBox="0 0 80 80" role="img" aria-label={`${PIECE_OPTIONS.Attacker.find((piece) => piece.kind === kind)?.label ?? PIECE_OPTIONS.Defender.find((piece) => piece.kind === kind)?.label ?? "バックアップ駒"}のイメージ`} style={{ width: 68, height: 68, flex: "0 0 68px" }}>
+      <defs>
+        <radialGradient id={`motif-${kind}`} cx="35%" cy="25%" r="75%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.34" />
+          <stop offset="100%" stopColor={detail.color} stopOpacity="0.2" />
+        </radialGradient>
+      </defs>
+      <circle cx="40" cy="40" r="37" fill="#0f172a" stroke={detail.color} strokeWidth="2" />
+      <circle cx="40" cy="40" r="33" fill={`url(#motif-${kind})`} />
+      <text x="40" y="43" textAnchor="middle" dominantBaseline="middle" fontSize="34">{detail.motif}</text>
+    </svg>
+  );
+}
+
 const PHASE_LABEL: Record<GameView["phase"], string> = {
   AttackerStart: "攻撃側：最初の分散駒を外周に配置",
   BackupPlacement: "防衛側：バックアップ駒を外周以外に3個配置",
@@ -329,6 +360,18 @@ export default function HexGameScreen({
           {game.phase === "Scan" && <p style={{ color: "#cbd5e1", margin: 0 }}>1ターンに最大3回探知できます（残り {game.my_scans_remaining} 回）。</p>}
           {game.phase === "Flagging" && <p style={{ color: "#cbd5e1", margin: 0 }}>攻撃先にしたいタイルを右クリックしてフラッグを立てます。</p>}
           {game.phase === "Attack" && <p style={{ color: "#fca5a5", margin: 0 }}>攻撃結果は盤面に反映済みです。核サーバーの色は残り耐久を示します。</p>}
+          {game.phase === "AttackerStart" && mySide === "Attacker" && (
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", padding: "10px", borderRadius: "8px", background: "#0f172a", border: "1px solid #f97316" }}>
+              <PieceMotif kind="Distributed" />
+              <div><strong>ワーム</strong><p style={{ color: "#cbd5e1", fontSize: "12px", margin: "4px 0" }}>{PIECE_DETAILS.Distributed.description}</p><p style={{ color: "#e2e8f0", fontSize: "12px", margin: 0 }}>効果：{PIECE_DETAILS.Distributed.effect}</p></div>
+            </div>
+          )}
+          {game.phase === "BackupPlacement" && mySide === "Defender" && (
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", padding: "10px", borderRadius: "8px", background: "#0f172a", border: "1px solid #eab308" }}>
+              <PieceMotif kind="Backup" />
+              <div><strong>バックアップ駒</strong><p style={{ color: "#cbd5e1", fontSize: "12px", margin: "4px 0" }}>{PIECE_DETAILS.Backup.description}</p><p style={{ color: "#e2e8f0", fontSize: "12px", margin: 0 }}>効果：{PIECE_DETAILS.Backup.effect}</p></div>
+            </div>
+          )}
           {game.phase === "Placement" && (
             <div
               style={{ display: "flex", flexDirection: "column", gap: "8px" }}
@@ -337,7 +380,7 @@ export default function HexGameScreen({
                 確定前は自分の仮置き駒を再クリックすると取り消せます
               </span>
               <strong style={{ fontSize: "14px" }}>配置する駒</strong>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "8px" }}>
                 <button
                   type="button"
                   onClick={() => setSelectedPiece(null)}
@@ -368,24 +411,32 @@ export default function HexGameScreen({
                     }
                     onClick={() => setSelectedPiece(option.kind)}
                     style={{
-                      padding: "6px 10px",
-                      background:
-                        selectedPiece === option.kind ? "#f97316" : "#334155",
+                      width: "100%",
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: "10px",
+                      padding: "10px",
+                      textAlign: "left",
+                      background: selectedPiece === option.kind ? "#3b2b1e" : "#0f172a",
                       color: "#fff",
-                      border: "none",
-                      borderRadius: "4px",
+                      border: `1px solid ${selectedPiece === option.kind ? PIECE_DETAILS[option.kind].color : "#475569"}`,
+                      borderRadius: "8px",
                       cursor: "pointer",
                     }}
                   >
-                    {option.label} (
-                    {option.kind === "DDoS"
-                      ? `${game.my_kinds_placed_total.DDoS ?? 0}/3`
-                      : option.kind === "FW"
-                        ? `${game.my_kinds_placed_total.FW ?? 0}/5`
-                        : option.kind === "DDoSScrubbing"
-                          ? `${game.my_kinds_placed_total.DDoSScrubbing ?? 0}/2`
-                          : (pieceCounts[option.kind] ?? 0)}
-                    )
+                    <PieceMotif kind={option.kind} />
+                    <span style={{ display: "grid", gap: "4px", minWidth: 0 }}>
+                      <strong style={{ fontSize: "14px" }}>{option.label}</strong>
+                      <span style={{ color: "#cbd5e1", fontSize: "12px", lineHeight: 1.4 }}>{PIECE_DETAILS[option.kind].description}</span>
+                      <span style={{ color: "#e2e8f0", fontSize: "12px", lineHeight: 1.4 }}><b style={{ color: PIECE_DETAILS[option.kind].color }}>効果：</b>{PIECE_DETAILS[option.kind].effect}</span>
+                      <span style={{ color: "#94a3b8", fontSize: "11px" }}>配置数: {option.kind === "DDoS"
+                        ? `${game.my_kinds_placed_total.DDoS ?? 0}/3`
+                        : option.kind === "FW"
+                          ? `${game.my_kinds_placed_total.FW ?? 0}/5`
+                          : option.kind === "DDoSScrubbing"
+                            ? `${game.my_kinds_placed_total.DDoSScrubbing ?? 0}/2`
+                            : (pieceCounts[option.kind] ?? 0)}</span>
+                    </span>
                   </button>
                 ))}
               </div>

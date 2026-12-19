@@ -23,7 +23,39 @@
   background: rgb(12 18 25 / 72%);
 }
 
+.story-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.story-arrow {
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 5px;
+  color: #fff;
+  background: rgb(12 18 25 / 58%);
+  font: inherit;
+  letter-spacing: normal;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.story-arrow:hover:not(:disabled) {
+  border-color: #e0b35d;
+  background: rgb(40 42 43 / 85%);
+}
+
+.story-arrow:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
 @media (max-width: 650px) {
   .story-header-actions { gap: 6px; }
   .story-music-toggle { padding: 8px 9px; font-size: 11px; }
+  .story-controls { gap: 5px; }
+  .story-arrow { padding: 6px 7px; font-size: 10px; }
+  .story-next { text-align: center; font-size: 9px; }
 }

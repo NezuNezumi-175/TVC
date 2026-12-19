@@ -79,17 +79,25 @@ export default function SummaryPage() {
     }
     setIndex((current) => Math.min(current + 1, story.length - 1))
   }, [index, navigate])
+  const goBack = useCallback(() => {
+    setIndex((current) => Math.max(0, current - 1))
+  }, [])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || event.repeat) return
-      event.preventDefault()
-      advance()
+      if (event.repeat) return
+      if (event.code === 'ArrowLeft') {
+        event.preventDefault()
+        goBack()
+      } else if (event.code === 'ArrowRight' || event.code === 'Space') {
+        event.preventDefault()
+        advance()
+      }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [advance])
+  }, [advance, goBack])
 
   return (
     <main className={`story-page story-page-${entry.type}`}>
@@ -123,7 +131,11 @@ export default function SummaryPage() {
         <p className="story-text">{entry.text}</p>
         <div className="story-dialogue-footer">
           <span>{String(index + 1).padStart(2, '0')} <i>/</i> {String(story.length).padStart(2, '0')}</span>
-          <span className="story-next">{isLast ? 'SPACE / ロビーへ' : 'SPACE / つづきを読む'} <b aria-hidden="true">▼</b></span>
+          <div className="story-controls">
+            <button className="story-arrow" type="button" disabled={index === 0} onClick={(event) => { event.stopPropagation(); goBack() }}>← 前へ</button>
+            <span className="story-next">← / → キーで移動・SPACEで次へ</span>
+            <button className="story-arrow" type="button" onClick={(event) => { event.stopPropagation(); advance() }}>{isLast ? 'ロビーへ →' : '次へ →'}</button>
+          </div>
         </div>
       </section>
     </main>

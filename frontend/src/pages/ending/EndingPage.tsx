@@ -191,6 +191,9 @@ export default function EndingPage() {
     }
     setIndex((current) => Math.min(current + 1, story.length - 1))
   }, [index, story.length])
+  const goBack = useCallback(() => {
+    setIndex((current) => Math.max(0, current - 1))
+  }, [])
 
   useEffect(() => {
     if (finished) void returnToLobby()
@@ -198,14 +201,19 @@ export default function EndingPage() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || event.repeat) return
-      event.preventDefault()
-      if (story.length === 0) void returnToLobby()
-      else advance()
+      if (event.repeat) return
+      if (event.code === 'ArrowLeft') {
+        event.preventDefault()
+        goBack()
+      } else if (event.code === 'ArrowRight' || event.code === 'Space') {
+        event.preventDefault()
+        if (story.length === 0) void returnToLobby()
+        else advance()
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [advance, returnToLobby, story.length])
+  }, [advance, goBack, returnToLobby, story.length])
 
   const entry = story[index]
   return (
@@ -233,7 +241,11 @@ export default function EndingPage() {
         <p className="story-text">{entry?.text ?? (state.winner === 'Attacker' ? '攻撃側のエンディングストーリーは準備中です。' : '対戦結果を表示できません。ロビーへ戻ってください。')}</p>
         <div className="story-dialogue-footer">
           <span>{entry ? `${String(index + 1).padStart(2, '0')} / ${String(story.length).padStart(2, '0')}` : ''}</span>
-          <span className="story-next">{entry ? (isLast ? 'SPACE / ロビーへ' : 'SPACE / つづきを読む') : 'SPACE / ロビーへ'} <b aria-hidden="true">▼</b></span>
+          <div className="story-controls">
+            <button className="story-arrow" type="button" disabled={index === 0} onClick={(event) => { event.stopPropagation(); goBack() }}>← 前へ</button>
+            <span className="story-next">← / → キーで移動・SPACEで次へ</span>
+            <button className="story-arrow" type="button" disabled={leaving} onClick={(event) => { event.stopPropagation(); if (story.length === 0) void returnToLobby(); else advance() }}>{entry ? (isLast ? '結果へ →' : '次へ →') : 'ロビーへ →'}</button>
+          </div>
         </div>
       </section>
     </main>
