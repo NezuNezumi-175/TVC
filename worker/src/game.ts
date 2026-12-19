@@ -1,6 +1,6 @@
 import { PIECES, isPieceKind, sideOf } from "./pieces";
-const GAME_VERSION = 2;
-import type { PieceKind, Side } from "./pieces";
+const GAME_VERSION = 3;
+import type { PieceKind, PlacementRange, Side } from "./pieces";
 export type { PieceKind, Side };
 export type Coord = { q: number; r: number };
 type Tile = {
@@ -15,6 +15,7 @@ type ScanRecord = { turn: number; result: ScanResult };
 export type Game = {
   version: number;
   placed_kinds_this_turn: Partial<Record<PieceKind, number>>;
+  last_placed_turn: Partial<Record<PieceKind, number>>;
   board: { tiles: Tile[] };
   flags: { attacker: Coord[]; defender: Coord[] };
   scan_budget: { attacker: number; defender: number };
@@ -64,6 +65,26 @@ function randomIndex(limit: number): number {
 const indexOf = (g: Game, c: Coord) =>
   g.board.tiles.findIndex((t) => key(t.coord) === key(c));
 const tileOf = (g: Game, c: Coord) => g.board.tiles[indexOf(g, c)];
+const hexDist = (a: Coord, b: Coord) =>
+  (Math.abs(a.q - b.q) +
+    Math.abs(a.r - b.r) +
+    Math.abs(a.q + a.r - b.q - b.r)) /
+  2;
+
+/** 自陣営の駒から、置ける距離（隣は1、2マス先は2）にあるか */
+const reachable = (g: Game, c: Coord, side: Side, range: PlacementRange) => {
+  const want = range === "TwoAway" ? 2 : 1;
+  return g.board.tiles.some(
+    (t) => t.piece && sideOf(t.piece) === side && hexDist(t.coord, c) === want,
+  );
+};
+
+/** その駒を、次に置けるターン（周期の制限がなければ1） */
+const nextAvailableTurn = (g: Game, kind: PieceKind): number => {
+  const cooldown = PIECES[kind].cooldownTurns;
+  const last = g.last_placed_turn[kind];
+  return cooldown === undefined || last === undefined ? 1 : last + cooldown;
+};
 const attackCount = (g: Game, side: Side) =>
   g.board.tiles.reduce(
     (sum, t) =>
@@ -80,6 +101,7 @@ export function newGame(): Game {
   return {
     version: GAME_VERSION,
     placed_kinds_this_turn: {},
+    last_placed_turn: {},
     board: {
       tiles: coords.map((c) => ({
         coord: { ...c },
@@ -148,6 +170,13 @@ export function gameView(g: Game, side: Side) {
       Object.entries(g.placed_kinds_this_turn).filter(
         ([k]) => sideOf(k as PieceKind) === side,
       ),
+    ),
+    my_next_available_turn: Object.fromEntries(
+      (Object.keys(PIECES) as PieceKind[])
+        .filter(
+          (k) => sideOf(k) === side && PIECES[k].cooldownTurns !== undefined,
+        )
+        .map((k) => [k, nextAvailableTurn(g, k)]),
     ),
     my_placements_left: Math.max(
       0,
@@ -261,27 +290,33 @@ export function applyGameMessage(
       active("Planning");
       const kind = message.kind as PieceKind;
       ensure(isPieceKind(kind), "駒の種類が正しくありません");
-      ensure(PIECES[kind].side === side, "相手陣営の駒は置けません");
+      const spec = PIECES[kind];
+      ensure(spec.side === side, "相手陣営の駒は置けません");
       ensure(
-        PIECES[kind].range !== "SetupOnly",
+        spec.range !== "SetupOnly",
         "バックアップ駒は配置時間にしか置けません",
       );
       ensure(g.placed_this_turn[me] < 3, "1ターンに置ける駒は3個までです");
-      const limit = PIECES[kind].perTurnLimit;
       ensure(
-        limit === undefined || (g.placed_kinds_this_turn[kind] ?? 0) < limit,
+        g.turn >= nextAvailableTurn(g, kind),
+        `この駒は${nextAvailableTurn(g, kind)}ターン目から使えます`,
+      );
+      ensure(
+        spec.perTurnLimit === undefined ||
+          (g.placed_kinds_this_turn[kind] ?? 0) < spec.perTurnLimit,
         "この駒は1ターンに置ける数に達しています",
       );
       ensure(
-        neighbors(c).some(
-          (n) => tileOf(g, n)?.piece && sideOf(tileOf(g, n)!.piece!) === side,
-        ),
-        "自分の陣営の駒の隣にしか置けません",
+        reachable(g, c, side, spec.range),
+        spec.range === "TwoAway"
+          ? "自分の陣営の駒から2マス先にしか置けません"
+          : "自分の陣営の駒の隣にしか置けません",
       );
       place(g, c, kind);
       g.placed_this_turn[me]++;
       g.placed_kinds_this_turn[kind] =
         (g.placed_kinds_this_turn[kind] ?? 0) + 1;
+      g.last_placed_turn[kind] = g.turn;
       break;
     }
     case "transform":

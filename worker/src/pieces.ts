@@ -3,13 +3,14 @@ export type PieceKind =
   | "Distributed"
   | "Anonymous"
   | "Attack"
+  | "Trojan"
   | "Vpn"
   | "Secure"
   | "AntiVirus"
   | "Backup";
 
 /** 駒をどこに置けるか */
-export type PlacementRange = "Adjacent" | "SetupOnly";
+export type PlacementRange = "Adjacent" | "TwoAway" | "SetupOnly";
 
 export type PieceSpec = {
   side: Side;
@@ -18,6 +19,7 @@ export type PieceSpec = {
   attackWeight: number;
   /** 1ターンに置ける数の上限（省略すると、駒の種類ごとの制限はない） */
   perTurnLimit?: number;
+  cooldownTurns?: number;
 };
 
 /** 駒ごとの設定。新しい駒を足すときは、ここに1件足す */
@@ -44,6 +46,12 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     perTurnLimit: 1,
   },
   Backup: { side: "Defender", range: "SetupOnly", attackWeight: 0 },
+  Trojan: {
+    side: "Attacker",
+    range: "TwoAway",
+    attackWeight: 0,
+    cooldownTurns: 2,
+  },
 };
 
 const PIECE_KINDS = Object.keys(PIECES) as PieceKind[];

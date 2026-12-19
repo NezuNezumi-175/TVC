@@ -201,6 +201,63 @@ describe("駒の配置", () => {
   });
 });
 
+describe("トロイの木馬", () => {
+  it("隣には置けず、自分の駒からちょうど2マス先に置ける", () => {
+    const g = inPlanning();
+    expect(() =>
+      send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(4, 0) }),
+    ).toThrow("2マス先");
+    send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(3, 0) });
+    expect(pieceAt(g, 3, 0)).toBe("Trojan");
+  });
+
+  it("2マス先なら、一直線でなくてもよい", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(4, -1) });
+    expect(pieceAt(g, 4, -1)).toBe("Trojan");
+  });
+
+  it("使ったら次のターンは使えず、その次のターンから使える", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(3, 0) });
+    expect(gameView(g, "Attacker").my_next_available_turn).toEqual({
+      Trojan: 3,
+    });
+    expect(() =>
+      send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(4, -1) }),
+    ).toThrow("3ターン目");
+    confirmBoth(g); // 2ターン目
+    expect(() =>
+      send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(4, -1) }),
+    ).toThrow("3ターン目");
+    confirmBoth(g); // 3ターン目
+    send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(4, -1) });
+    expect(pieceAt(g, 4, -1)).toBe("Trojan");
+  });
+
+  it("防衛側は置けず、画面に送られる周期の情報は自分の陣営だけ", () => {
+    const g = inPlanning();
+    expect(() =>
+      send(g, "Defender", { type: "place", kind: "Trojan", coord: at(3, 0) }),
+    ).toThrow("相手陣営");
+    expect(gameView(g, "Attacker").my_next_available_turn).toEqual({
+      Trojan: 1,
+    });
+    expect(gameView(g, "Defender").my_next_available_turn).toEqual({});
+  });
+
+  it("トロイの木馬も、ほかの駒を置くときの起点になる", () => {
+    const g = inPlanning();
+    send(g, "Attacker", { type: "place", kind: "Trojan", coord: at(3, 0) });
+    send(g, "Attacker", {
+      type: "place",
+      kind: "Distributed",
+      coord: at(2, 0),
+    });
+    expect(pieceAt(g, 2, 0)).toBe("Distributed");
+  });
+});
+
 describe("攻撃", () => {
   it("壊れた駒のタイルは、次のターンの間だけ不動になる", () => {
     const g = inPlanning();
