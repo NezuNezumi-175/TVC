@@ -115,6 +115,8 @@ npm run deploy           # ビルドしてCloudflareへデプロイ
 
 Worker間の経路は Game → Queue → Company → Monitoring です。ゲーム画面の「企業インフラ」は盤面状態の影響を可視化し続けます。社内管理画面は別アプリとして `/rooms/<ROOM_ID>/virtual_company/home` から開き、Company Workerの静的Assetsで配信します。管理APIはGame Workerで参加トークンを確認してCompany Workerへ渡します。
 
+Game WorkerとCompany WorkerはSPA fallbackより先に `/rooms/*` をWorkerへ渡します。CompanyポータルURLをGame WorkerからCompany Workerへ中継し、Company Worker側でRoomパスを静的Assetsのパスへ変換するためです。APIパスもWorker先行にし、SPAの `index.html` がAPI応答やポータルHTMLを横取りしないようにします。
+
 ## 仮想企業シミュレーション（段階実装）
 
 ### 第1段階：企業状態の分離
