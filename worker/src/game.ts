@@ -75,7 +75,7 @@ const hexDist = (a: Coord, b: Coord) =>
 const reachable = (g: Game, c: Coord, side: Side, range: PlacementRange) => {
   const want = range === "TwoAway" ? 2 : 1;
   return g.board.tiles.some(
-    (t) => t.piece && sideOf(t.piece) === side && hexDist(t.coord, c) === want,
+    (t) => t.piece && sideOf(t.piece) === side && hexDist(t.coord, c) <= want,
   );
 };
 
