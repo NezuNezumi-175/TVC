@@ -114,7 +114,9 @@ export default function HexBoard({
           const isHighlighted = highlightedCoords.some((c) =>
             sameCoord(c, tile.coord),
           );
-          const isScanArea = scanAreaCoords.some((c) => sameCoord(c, tile.coord));
+          const isScanArea = scanAreaCoords.some((c) =>
+            sameCoord(c, tile.coord),
+          );
           const isSynergy = synergyCoords.some((c) => sameCoord(c, tile.coord));
           const hasFlag = myFlags.some((c) => sameCoord(c, tile.coord));
           const hasMarker = markers.some((c) => sameCoord(c, tile.coord));
@@ -124,9 +126,11 @@ export default function HexBoard({
           if (tile.immobile_turns > 0) {
             fillColor = "#475569";
           } else if (tile.is_core) {
-            fillColor = coreHits === undefined ? "#7f1d1d" : coreHits >= 2 ? "#b91c1c" : coreHits === 1 ? "#ca8a04" : "#15803d";
+            fillColor = "#7f1d1d";
           } else if (tile.barrier > 0) {
-            fillColor = ["#1e293b", "#164e63", "#0e7490", "#0891b2", "#22d3ee"][Math.min(tile.barrier, 4)];
+            fillColor = ["#1e293b", "#164e63", "#0e7490", "#0891b2", "#22d3ee"][
+              Math.min(tile.barrier, 4)
+            ];
           }
 
           let strokeColor = "#64748b";
@@ -162,7 +166,11 @@ export default function HexBoard({
                 fill={fillColor}
                 stroke={strokeColor}
                 strokeWidth={strokeWidth}
-                style={isHighlighted ? { filter: "drop-shadow(0 0 5px rgb(56 189 248 / 75%))" } : undefined}
+                style={
+                  isHighlighted
+                    ? { filter: "drop-shadow(0 0 5px rgb(56 189 248 / 75%))" }
+                    : undefined
+                }
               />
 
               {/* 核サーバー表示 */}
@@ -216,7 +224,12 @@ export default function HexBoard({
 
               {tile.can_cancel && (
                 <g transform={`translate(${center.x + 15}, ${center.y + 14})`}>
-                  <circle r={7} fill="#7f1d1d" stroke="#fecaca" strokeWidth={1} />
+                  <circle
+                    r={7}
+                    fill="#7f1d1d"
+                    stroke="#fecaca"
+                    strokeWidth={1}
+                  />
                   <text
                     y={3}
                     textAnchor="middle"
@@ -231,7 +244,12 @@ export default function HexBoard({
 
               {tile.barrier > 0 && (
                 <g transform={`translate(${center.x + 14}, ${center.y - 13})`}>
-                  <circle r={8} fill="#0f172a" stroke="#67e8f9" strokeWidth={1.2} />
+                  <circle
+                    r={8}
+                    fill="#0f172a"
+                    stroke="#67e8f9"
+                    strokeWidth={1.2}
+                  />
                   <text
                     y={3}
                     textAnchor="middle"
@@ -298,17 +316,75 @@ export default function HexBoard({
           const color = event.side === "Attacker" ? "#ef4444" : "#3b82f6";
           const startAt = `${index * 90}ms`;
           return (
-            <g key={`${event.side}-${coordKey(event.coord)}-${index}`} pointerEvents="none">
-              <circle cx={center.x} cy={center.y - 170} r={7} fill={color} stroke="#fff" strokeWidth={1.5}>
-                <animate attributeName="cy" from={center.y - 170} to={center.y} begin={startAt} dur="560ms" fill="freeze" />
-                <animate attributeName="r" from="7" to="2" begin={startAt} dur="560ms" fill="freeze" />
+            <g
+              key={`${event.side}-${coordKey(event.coord)}-${index}`}
+              pointerEvents="none"
+            >
+              <circle
+                cx={center.x}
+                cy={center.y - 170}
+                r={7}
+                fill={color}
+                stroke="#fff"
+                strokeWidth={1.5}
+              >
+                <animate
+                  attributeName="cy"
+                  from={center.y - 170}
+                  to={center.y}
+                  begin={startAt}
+                  dur="560ms"
+                  fill="freeze"
+                />
+                <animate
+                  attributeName="r"
+                  from="7"
+                  to="2"
+                  begin={startAt}
+                  dur="560ms"
+                  fill="freeze"
+                />
               </circle>
-              <circle cx={center.x} cy={center.y} r={3} fill="none" stroke={color} strokeWidth={4} opacity={0}>
-                <animate attributeName="r" from="3" to="31" begin={`${index * 90 + 520}ms`} dur="420ms" fill="freeze" />
-                <animate attributeName="opacity" from="0.95" to="0" begin={`${index * 90 + 520}ms`} dur="420ms" fill="freeze" />
+              <circle
+                cx={center.x}
+                cy={center.y}
+                r={3}
+                fill="none"
+                stroke={color}
+                strokeWidth={4}
+                opacity={0}
+              >
+                <animate
+                  attributeName="r"
+                  from="3"
+                  to="31"
+                  begin={`${index * 90 + 520}ms`}
+                  dur="420ms"
+                  fill="freeze"
+                />
+                <animate
+                  attributeName="opacity"
+                  from="0.95"
+                  to="0"
+                  begin={`${index * 90 + 520}ms`}
+                  dur="420ms"
+                  fill="freeze"
+                />
               </circle>
-              <circle cx={center.x} cy={center.y} r={12} fill={color} opacity={0}>
-                <animate attributeName="opacity" values="0;0.55;0" begin={`${index * 90 + 520}ms`} dur="300ms" fill="freeze" />
+              <circle
+                cx={center.x}
+                cy={center.y}
+                r={12}
+                fill={color}
+                opacity={0}
+              >
+                <animate
+                  attributeName="opacity"
+                  values="0;0.55;0"
+                  begin={`${index * 90 + 520}ms`}
+                  dur="300ms"
+                  fill="freeze"
+                />
               </circle>
             </g>
           );

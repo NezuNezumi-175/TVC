@@ -1,4 +1,5 @@
-backend/.env
+.env
 node_modules/
 .wrangler/
 .dev.vars
+backend/target/

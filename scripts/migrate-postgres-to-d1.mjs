@@ -4,10 +4,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const envText = await readFile(join(root, "backend", ".env"), "utf8").catch(() => "");
+const envText = await readFile(join(root, ".env"), "utf8").catch(async () =>
+  readFile(join(root, "backend", ".env"), "utf8").catch(() => ""),
+);
 const envUrl = envText.match(/^\s*DATABASE_URL\s*=\s*(.*?)\s*$/m)?.[1]?.replace(/^(['"])(.*)\1$/, "$2");
 const databaseUrl = process.env.DATABASE_URL ?? envUrl;
-if (!databaseUrl) throw new Error("Set DATABASE_URL or add it to backend/.env before migrating.");
+if (!databaseUrl) throw new Error("Set DATABASE_URL or add it to .env before migrating.");
 
 const select = `SELECT COALESCE(json_agg(json_build_object(
   'room_id', room_id, 'host_token', host_token, 'guest_token', guest_token,
