@@ -21,6 +21,11 @@ export interface CompanySnapshot {
   logs: Array<{ id: string; timestamp: number; level: "INFO" | "WARN" | "ERROR"; source: string; category: string; message: string; eventId: string; dataOrigin: "simulation" }>;
   database: { users: number; orders: number; documents: number; eventHistory: number };
   runtime: { responseTimeMs: number; dataOrigin: "runtime" };
+  lastSimulation: null | {
+    rulesVersion: 1; eventId: string; turn: number; pieceCounts: Record<string, number>;
+    coreHits: number; backupCount: number;
+    nodes: Array<{ nodeId: string; pressure: number; mitigation: number; load: number; status: string }>;
+  };
   createdAt: number; updatedAt: number;
 }
 export interface CompanyLog {

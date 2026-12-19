@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers"
-import { createCompanyState, type CompanyState } from "../../shared/company-state"
+import { createCompanyState, type CompanyState, type CorporateLog } from "../../shared/company-state"
 import type { GameEvent } from "../../shared/company-events"
+import { applyBoardSimulation } from "./simulation"
 
 interface CompanyObjectEnv {
   COMPANIES: DurableObjectNamespace<CompanyObject>
@@ -72,7 +73,13 @@ export default {
 function isGameEvent(value: unknown): value is GameEvent {
   if (!value || typeof value !== "object") return false
   const event = value as Partial<GameEvent>
-  return typeof event.eventId === "string" && typeof event.roomId === "string" &&
+  const knownPieces = ["Distributed", "Anonymous", "Attack", "DDoS", "Trojan", "Vpn", "FW", "DDoSScrubbing", "Secure", "AntiVirus", "Backup"]
+  const counts: unknown = event.payload?.pieceCounts
+  const validCounts = counts === undefined || (
+    !!counts && typeof counts === "object" && !Array.isArray(counts) &&
+    Object.entries(counts).every(([piece, count]) => knownPieces.includes(piece) && Number.isSafeInteger(count) && (count as number) >= 0)
+  )
+  return validCounts && typeof event.eventId === "string" && typeof event.roomId === "string" &&
     /^[A-Z0-9]{6}$/i.test(event.roomId) && typeof event.matchId === "string" &&
     Number.isSafeInteger(event.sequence) && event.sequence! > 0 &&
     typeof event.timestamp === "number" && !!event.payload && typeof event.payload === "object" &&
@@ -96,6 +103,11 @@ export class CompanyObject extends DurableObject<CompanyObjectEnv> {
       const roomId = url.searchParams.get("roomId")
       if (!roomId) return Response.json({ error: "roomId is required" }, { status: 400 })
       state = createCompanyState(roomId)
+    } else {
+      state.lastSimulation ??= null
+      state.incidents ??= []
+      state.logs ??= []
+      state.processedEventIds ??= []
     }
     if (request.method === "GET" && url.pathname === "/snapshot") {
       await this.ctx.storage.put("company", state)
@@ -118,51 +130,22 @@ export class CompanyObject extends DurableObject<CompanyObjectEnv> {
       state.matchId = event.matchId
     } else if (state.matchId && state.matchId !== event.matchId) {
       return Response.json({ error: "Event belongs to another match" }, { status: 409 })
-    } else if (event.type === "TURN_COMPLETED" || event.type === "BOARD_STATE_CONFIRMED") {
-      const turn = event.payload.turn ?? state.lastSequence
-      const attackers = event.payload.attackerPieces ?? 0
-      const defenders = event.payload.defenderPieces ?? 0
-      const coreHits = event.payload.coreHits ?? 0
-      const loads: Record<string, number> = {
-        waf: 12 + attackers * 5, web: 18 + attackers * 4 + defenders,
-        api: 20 + turn * 2 + attackers * 2, auth: 10 + attackers * 3,
-        database: 12 + coreHits * 20 + attackers * 2,
-      }
-      for (const node of state.nodes) {
-        const load = loads[node.id]
-        if (load === undefined) continue
-        node.simulatedLoad = Math.min(100, load)
-        node.healthScore = Math.max(0, 100 - node.simulatedLoad * 0.65)
-        node.status = node.healthScore < 45 ? "degraded" : "online"
-        node.availability = node.status === "degraded" ? 98.5 : 99.99
-        node.lastUpdated = event.timestamp
-        const openIncident = state.incidents.find((incident) => incident.nodeId === node.id && incident.status === "OPEN")
-        if (node.status === "degraded" && !openIncident) {
-          state.incidents.push({
-            id: `${event.eventId}:${node.id}`, title: `${node.name} の負荷上昇`,
-            severity: node.simulatedLoad >= 85 ? "HIGH" : "MEDIUM", status: "OPEN",
-            nodeId: node.id, createdAt: event.timestamp,
-          })
-        } else if (node.status === "online" && openIncident) {
-          openIncident.status = "RESOLVED"
-          openIncident.resolvedAt = event.timestamp
-        }
-      }
-      for (const connection of state.connections) {
-        const source = state.nodes.find((node) => node.id === connection.sourceNodeId)!
-        const target = state.nodes.find((node) => node.id === connection.targetNodeId)!
-        connection.status = source.status === "degraded" || target.status === "degraded" ? "degraded" : "active"
-        connection.simulatedTraffic = Math.round(Math.max(source.simulatedLoad, target.simulatedLoad) * 5)
-        connection.simulatedLatency = 10 + Math.round(connection.simulatedTraffic / 20)
-      }
+    } else if (["TURN_COMPLETED", "BOARD_STATE_CONFIRMED", "MATCH_ENDED"].includes(event.type)) {
+      applyBoardSimulation(state, event)
     }
     const degradedNodes = state.nodes.filter((node) => node.status === "degraded").length
-    state.logs = [...state.logs, {
-      id: event.eventId, timestamp: event.timestamp, level: degradedNodes ? "WARN" : "INFO",
+    const offlineNodes = state.nodes.filter((node) => node.status === "offline").length
+    const pieceCount = event.payload.pieceCounts
+      ? Object.values(event.payload.pieceCounts).reduce((sum, count) => sum + (count ?? 0), 0)
+      : event.payload.attackerPieces ?? 0
+    const logLevel: CorporateLog["level"] = degradedNodes || offlineNodes ? "WARN" : "INFO"
+    const log: CorporateLog = {
+      id: event.eventId, timestamp: event.timestamp, level: logLevel,
       source: "simulation-engine", category: event.type,
-      message: degradedNodes ? `${degradedNodes}個のノードで性能低下を検知しました。` : "企業システム状態を更新しました。",
+      message: `盤面集計を適用: 駒${pieceCount}個、コア被害${event.payload.coreHits ?? 0}回、バックアップ${event.payload.backupCount ?? 0}/3。性能低下${degradedNodes}ノード、停止${offlineNodes}ノード。`,
       eventId: event.eventId, dataOrigin: "simulation",
-    }].slice(-100)
+    }
+    state.logs = [...state.logs, log].slice(-100)
     state.lastSequence = event.sequence
     state.processedEventIds = [...state.processedEventIds, event.eventId].slice(-256)
     state.updatedAt = event.timestamp

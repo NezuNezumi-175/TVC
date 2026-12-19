@@ -28,12 +28,23 @@ export interface CompanyState {
   matchId: string | null
   lastSequence: number
   processedEventIds: string[]
+  lastSimulation: CompanySimulationTrace | null
   incidents: CompanyIncident[]
   logs: CorporateLog[]
   nodes: VirtualNode[]
   connections: VirtualConnection[]
   createdAt: number
   updatedAt: number
+}
+
+export interface CompanySimulationTrace {
+  rulesVersion: 1
+  eventId: string
+  turn: number
+  pieceCounts: Record<string, number>
+  coreHits: number
+  backupCount: number
+  nodes: Array<{ nodeId: string; pressure: number; mitigation: number; load: number; status: NodeStatus }>
 }
 
 export interface CompanyIncident {
@@ -81,5 +92,5 @@ export function createCompanyState(roomId: string, now = Date.now()): CompanySta
       id: `${node.id}:${target}`, sourceNodeId: node.id, targetNodeId: target,
       status: "active", simulatedLatency: 10, simulatedTraffic: 0,
     })))
-  return { schemaVersion: 1, roomId, matchId: null, lastSequence: 0, processedEventIds: [], incidents: [], logs: [], nodes, connections, createdAt: now, updatedAt: now }
+  return { schemaVersion: 1, roomId, matchId: null, lastSequence: 0, processedEventIds: [], lastSimulation: null, incidents: [], logs: [], nodes, connections, createdAt: now, updatedAt: now }
 }

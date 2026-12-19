@@ -13,5 +13,10 @@ export interface GameEvent {
     defenderPieces?: number
     coreHits?: number
     backupCount?: number
+    pieceCounts?: Partial<Record<CompanyPieceKind, number>>
   }
 }
+
+export type CompanyPieceKind =
+  | "Distributed" | "Anonymous" | "Attack" | "DDoS" | "Trojan"
+  | "Vpn" | "FW" | "DDoSScrubbing" | "Secure" | "AntiVirus" | "Backup"

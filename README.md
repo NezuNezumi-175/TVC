@@ -134,6 +134,8 @@ Monitoring Worker専用D1にイベント履歴と最新スナップショット�
 
 Monitoring Worker専用D1にRoom別の架空社員、アカウント、顧客、注文、文書、サービス、ノード、接続、インシデントを保存します。ゲームD1とは別のデータベースを使い、すべての業務テーブルは `room_id` をキーに含めます。
 
+盤面集計からノードへの係数と状態遷移は [`company-worker/SIMULATION_RULES.md`](company-worker/SIMULATION_RULES.md) に記載しています。対戦中の「盤面から企業状態への変換」欄で、最新イベントの駒数、各ノードの圧力、防御効果、計算後の負荷を確認できます。
+
 ### ローカル起動
 
 各Workerのフォルダーに `.dev.vars` を作り、隣接Worker同士で一致するローカル用値を設定してから起動します。

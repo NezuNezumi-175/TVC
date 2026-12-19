@@ -65,6 +65,23 @@ export default function CompanyDashboard() {
         </div>
       </section>
       <section className="company-network">
+        <h2>盤面から企業状態への変換</h2>
+        {!snapshot.lastSimulation ? <p>確定した盤面データを待っています。</p> : <>
+          <p className="company-data-note">ルール v{snapshot.lastSimulation.rulesVersion} / {snapshot.lastSimulation.turn}ターン目。負荷はシミュレーション点で、max(0, 圧力 − 防御効果) を0〜100に収めています。</p>
+          <div className="company-piece-counts">
+            {Object.entries(snapshot.lastSimulation.pieceCounts).filter(([, count]) => count > 0).map(([piece, count]) => <span key={piece}>{piece} <b>{count}</b></span>)}
+            <span>コア被害 <b>{snapshot.lastSimulation.coreHits}</b></span>
+            <span>バックアップ残数 <b>{snapshot.lastSimulation.backupCount}/3</b></span>
+          </div>
+          <div className="company-rule-table" role="table" aria-label="ノードごとのシミュレーション計算">
+            <div className="company-rule-row company-rule-head" role="row"><span>ノード</span><span>圧力</span><span>防御効果</span><span>負荷</span><span>状態</span></div>
+            {snapshot.lastSimulation.nodes.map((node) => <div className="company-rule-row" role="row" key={node.nodeId}>
+              <strong>{snapshot.nodes.find((item) => item.id === node.nodeId)?.name ?? node.nodeId}</strong><span>{node.pressure}</span><span>−{node.mitigation}</span><b>{node.load}%</b><span>{statusText[node.status as keyof typeof statusText] ?? node.status}</span>
+            </div>)}
+          </div>
+        </>}
+      </section>
+      <section className="company-network">
         <h2>企業データベース</h2>
         <p className="company-data-note">Room専用D1に保存した架空の業務データです。</p>
         <div className="company-summary">

@@ -49,9 +49,9 @@ async function receiveEvent(request: Request, env: Env, roomId: string): Promise
     writeMetric(env.METRICS, {
       blobs: [roomId, event.matchId, event.type, "simulation"],
       doubles: [event.sequence, event.payload.turn ?? 0, openIncidents, ...state.nodes.filter((node) => ["web", "api", "database"].includes(node.type)).map((node) => node.simulatedLoad)],
-      indexes: roomId,
+      indexes: [roomId],
     })
-    writeMetric(env.METRICS, { blobs: [roomId, "monitoring_consumer", "runtime"], doubles: [processingDuration, 1], indexes: roomId })
+    writeMetric(env.METRICS, { blobs: [roomId, "monitoring_consumer", "runtime"], doubles: [processingDuration, 1], indexes: [roomId] })
     await env.ARCHIVE.put(`events/${roomId}/${event.matchId}/${event.eventId}.json`, JSON.stringify({ event, state }), {
       httpMetadata: { contentType: "application/json" },
     })
@@ -71,7 +71,7 @@ async function getSummary(env: Env, roomId: string): Promise<Response> {
     env.DB.prepare("SELECT COUNT(*) AS count FROM company_event_history WHERE room_id = ?").bind(roomId).first<{ count: number }>(),
   ])
   const responseTimeMs = Date.now() - started
-  writeMetric(env.METRICS, { blobs: [roomId, "monitoring_summary", "runtime"], doubles: [responseTimeMs, 1], indexes: roomId })
+  writeMetric(env.METRICS, { blobs: [roomId, "monitoring_summary", "runtime"], doubles: [responseTimeMs, 1], indexes: [roomId] })
   return Response.json({
     database: { users: users?.count ?? 0, orders: orders?.count ?? 0, documents: documents?.count ?? 0, eventHistory: history?.count ?? 0 },
     runtime: { responseTimeMs, dataOrigin: "runtime" },
@@ -92,7 +92,7 @@ async function getLogs(env: Env, url: URL, roomId: string): Promise<Response> {
   const rows = await env.DB.prepare(`SELECT event_id, event_type, log_level, log_message, occurred_at, match_id FROM company_event_history WHERE ${clauses.join(" AND ")} ORDER BY occurred_at DESC LIMIT ?`)
     .bind(...values, limit).all<Record<string, unknown>>()
   const responseTimeMs = Date.now() - started
-  writeMetric(env.METRICS, { blobs: [roomId, "monitoring_logs", "runtime"], doubles: [responseTimeMs, 1], indexes: roomId })
+  writeMetric(env.METRICS, { blobs: [roomId, "monitoring_logs", "runtime"], doubles: [responseTimeMs, 1], indexes: [roomId] })
   return Response.json({ logs: rows.results.map((row) => ({ id: row.event_id, eventId: row.event_id, category: row.event_type, level: row.log_level, message: row.log_message, timestamp: row.occurred_at, matchId: row.match_id, dataOrigin: "simulation" })), runtime: { responseTimeMs, dataOrigin: "runtime" } })
 }
 

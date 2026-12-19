@@ -42,13 +42,19 @@ function view(room: Room) {
 }
 
 function companyPayload(game: ReturnType<typeof parseGame>, winner?: string) {
-  const pieces = game.board.tiles.flatMap((tile) => tile.piece ? [sideOf(tile.piece)] : [])
+  const pieceCounts: Record<string, number> = {}
+  const pieces = game.board.tiles.flatMap((tile) => {
+    if (!tile.piece) return []
+    pieceCounts[tile.piece] = (pieceCounts[tile.piece] ?? 0) + 1
+    return [sideOf(tile.piece)]
+  })
   return {
     turn: game.turn,
     attackerPieces: pieces.filter((side) => side === "Attacker").length,
     defenderPieces: pieces.filter((side) => side === "Defender").length,
     coreHits: game.core_hits,
     backupCount: game.board.tiles.filter((tile) => tile.piece === "Backup").length,
+    pieceCounts,
     winner,
   }
 }
@@ -239,16 +245,17 @@ export class RoomObject extends DurableObject<Env> {
       } else if (operation === "game/action") {
         if (!room.game_state) throw new HttpError(409, "Game has not started")
         if (!body.message || typeof body.message !== "object" || Array.isArray(body.message)) throw new HttpError(400, "Invalid game action")
+        const message = body.message as Record<string, unknown>
         const game = structuredClone(parseGame(room.game_state))
         const previousPhase = game.phase
         const previousTurn = game.turn
         const playerSide = side === "host" ? "Attacker" : "Defender"
-        const gameView = applyGameMessage(game, playerSide, body.message as Record<string, unknown>)
+        const gameView = applyGameMessage(game, playerSide, message)
         room.game_state = game
         await this.save(room)
         if (game.turn !== previousTurn || game.winner) {
           await this.publishCompanyEvent(game.winner ? "MATCH_ENDED" : "TURN_COMPLETED", room, companyPayload(game, game.winner ?? undefined))
-        } else if (body.message.type === "confirm" && game.phase !== previousPhase) {
+        } else if (message.type === "confirm" && game.phase !== previousPhase) {
           await this.publishCompanyEvent("BOARD_STATE_CONFIRMED", room, companyPayload(game))
         }
         this.broadcast(view(room))
