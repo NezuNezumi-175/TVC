@@ -31,7 +31,14 @@ app.all("/internal/rooms/:roomId/admin/*", async (c) => {
 
 const serveCompanyApp = (c: Context<{ Bindings: CompanyEnv }>) => {
   const path = new URL(c.req.url).pathname.replace(/^\/rooms\/[A-Z0-9]{6}\/virtual_company(?=\/|$)/i, "") || "/";
-  return c.env.ASSETS.fetch(new Request(new URL(path, c.req.url), c.req.raw));
+  return c.env.ASSETS.fetch(new Request(new URL(path, c.req.url), c.req.raw)).then((response) => {
+    // The SPA document points to content-hashed bundles. Keep HTML fresh after a Worker deploy
+    // while allowing the immutable, content-hashed assets themselves to use normal caching.
+    if (path !== "/" && /\.[a-z0-9]+$/i.test(path)) return response;
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", "no-store");
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  });
 };
 app.all("/rooms/:roomId/virtual_company", serveCompanyApp);
 app.all("/rooms/:roomId/virtual_company/*", serveCompanyApp);
