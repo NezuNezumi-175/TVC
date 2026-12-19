@@ -1,16 +1,13 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { Coord } from '../../types/hexGame'
-import { axialToPixel, generateAllCoords, getBoardViewBox, hexPolygonPoints, isOuterRing } from '../../features/hex-board/hexMath'
+import { generateAllCoords, isOuterRing } from '../../features/hex-board/hexMath'
+import HexBoard from '../../features/hex-board/hexBoard'
+import { isSameCoord, makeTutorialBoard } from './tutorialBoard'
 import './TutorialPage.css'
 
-const HEX_RADIUS = 30
 const DEFAULT_ATTACKER_COORD: Coord = { q: 5, r: 0 }
 const DEFAULT_BACKUPS: Coord[] = [{ q: -2, r: 0 }, { q: 2, r: 0 }, { q: 0, r: -2 }]
-
-function isSameCoord(a: Coord, b: Coord) {
-  return a.q === b.q && a.r === b.r
-}
 
 export default function TutorialCompanyPlacementPage() {
   const navigate = useNavigate()
@@ -20,12 +17,17 @@ export default function TutorialCompanyPlacementPage() {
   const [backups, setBackups] = useState<Coord[]>([])
   const coords = generateAllCoords()
   const complete = backups.length === 3
+  const candidates = complete ? [] : coords.filter((coord) =>
+    !isOuterRing(coord) && !(coord.q === 0 && coord.r === 0) &&
+    !backups.some((placed) => isSameCoord(placed, coord)),
+  )
+  const board = makeTutorialBoard(backups.map((coord) => ({ kind: 'Backup' as const, coord })))
 
   const toggleBackup = (coord: Coord) => {
     if (isOuterRing(coord) || (coord.q === 0 && coord.r === 0)) return
     setBackups((current) => {
       const existingIndex = current.findIndex((placed) => isSameCoord(placed, coord))
-      if (existingIndex >= 0) return current.filter((_, index) => index !== existingIndex)
+      if (existingIndex >= 0) return current
       if (current.length >= 3) return current
       return [...current, coord]
     })
@@ -44,44 +46,17 @@ export default function TutorialCompanyPlacementPage() {
         <p className="tutorial-lead">次に、カンパニー側はバックアップ駒を3個置きます。外周と中央の核サーバーを避けて、光っている内側のマスを3つ選んでください。バックアップ駒がすべて破壊されると、クラッカー側は核サーバーへ攻撃できるようになります。</p>
         <div className="tutorial-placement-layout">
           <div className="tutorial-board-wrap">
-            <svg className="tutorial-board" viewBox={getBoardViewBox(HEX_RADIUS)} role="img" aria-label="内側のマスを選んでバックアップ駒を配置する盤面">
-              {coords.map((coord) => {
-                const point = axialToPixel(coord, HEX_RADIUS)
-                const outer = isOuterRing(coord)
-                const core = coord.q === 0 && coord.r === 0
-                const isAttacker = isSameCoord(attackerCoord, coord)
-                const backupIndex = backups.findIndex((placed) => isSameCoord(placed, coord))
-                const available = !outer && !core && !isAttacker
-                return (
-                  <g
-                    key={`${coord.q},${coord.r}`}
-                    className={available && !complete ? 'tutorial-inner-tile' : undefined}
-                    onClick={() => available && toggleBackup(coord)}
-                    role={available ? 'button' : undefined}
-                    tabIndex={available ? 0 : undefined}
-                    onKeyDown={(event) => {
-                      if (available && (event.key === 'Enter' || event.key === ' ')) {
-                        event.preventDefault()
-                        toggleBackup(coord)
-                      }
-                    }}
-                    aria-label={available ? `配置可能な内側のマス ${coord.q}, ${coord.r}` : undefined}
-                  >
-                    <polygon points={hexPolygonPoints(point, HEX_RADIUS)} className={`tutorial-hex${available ? ' is-inner' : ''}${isAttacker ? ' is-placed' : ''}`} />
-                    {core && <text x={point.x} y={point.y + 4} className="tutorial-core-label">CORE</text>}
-                    {isAttacker && <g className="tutorial-piece tutorial-piece-attacker"><circle cx={point.x} cy={point.y} r="13" /><text x={point.x} y={point.y + 4}>分</text></g>}
-                    {backupIndex >= 0 && <g className="tutorial-piece tutorial-piece-backup"><circle cx={point.x} cy={point.y} r="13" /><text x={point.x} y={point.y + 4}>BK</text></g>}
-                  </g>
-                )
-              })}
-            </svg>
+            <HexBoard
+              board={board}
+              highlightedCoords={candidates}
+              onTileLeftClick={(coord) => toggleBackup(coord)}
+            />
           </div>
           <aside className="tutorial-placement-card">
             <span className="tutorial-side-label tutorial-side-label-company">COMPANY　/　BACKUP</span>
             <h2>{complete ? '初期配置完了' : `バックアップ ${backups.length} / 3`}</h2>
-            <p>{complete ? '3個のバックアップ駒を置けました。バックアップ駒が残っている間、核サーバーは攻撃から守られます。' : '内側の空いているマスをクリックして配置します。置いた駒をもう一度クリックすると取り消せます。'}</p>
+            <p>{complete ? '3個のバックアップ駒を置けました。バックアップ駒が残っている間、核サーバーは攻撃から守られます。' : '光っている内側の空きマスをクリックして配置します。初期配置で置いた駒は取り消せません。'}</p>
             <div className="tutorial-outer-key"><i aria-hidden="true" /> 配置できる内側</div>
-            {backups.length > 0 && <button className="tutorial-placement-reset" type="button" onClick={() => setBackups([])}>配置をやり直す</button>}
           </aside>
         </div>
         <footer className="tutorial-footer">

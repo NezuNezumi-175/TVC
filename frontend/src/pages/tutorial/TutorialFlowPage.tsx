@@ -3,11 +3,11 @@ import './TutorialPage.css'
 
 const steps = [
   { number: '01', title: '初期配置', detail: 'クラッカー側が分散駒を置き、カンパニー側が内側にバックアップ駒を3個配置', active: true },
-  { number: '02', title: '初期探知', detail: '盤面の周囲を探知して、相手の気配を調べる' },
-  { number: '03', title: '駒を配置', detail: '両陣営がそれぞれ駒を置き、攻撃網や防衛網を広げる' },
-  { number: '04', title: '行動を確定', detail: '両者の行動が確定すると、盤面に反映される' },
-  { number: '05', title: '攻撃と防御', detail: '攻撃回数や防御効果を解決し、次のターンへ進む' },
-  { number: '06', title: '勝敗が決まる', detail: '核サーバーへの攻撃成功、または15ターン経過で終了' },
+  { number: '02', title: '探知フェーズ', detail: '各ターン最大3回、周囲の駒数を調べる。相手の駒の種類や正確な位置はわからない' },
+  { number: '03', title: '駒フェーズ', detail: '各陣営が最大3個まで駒を仮配置します。相手の今回の仮配置は見えず、両者が確定すると共有盤面に反映されます。同じマスを選ぶと両方無効になり、そのマスは不動タイルになります' },
+  { number: '04', title: 'フラッグフェーズ', detail: '配置確定後、攻撃先にしたいマスを選ぶ。マーカーは目印として使える' },
+  { number: '05', title: '攻撃フェーズ', detail: '攻撃回数に応じた攻撃がアニメーションで表示され、命中結果が盤面に反映される' },
+  { number: '06', title: '次のターンへ', detail: '探知回数や配置数が戻り、同じ4フェーズを繰り返す。3回の核攻撃成功か15ターンで勝敗が決まる' },
 ]
 
 export default function TutorialFlowPage() {
@@ -26,7 +26,7 @@ export default function TutorialFlowPage() {
       <section className="tutorial-content tutorial-flow-content" aria-labelledby="flow-title">
         <p className="tutorial-eyebrow">TUTORIAL　/　02　·　ROADMAP</p>
         <h1 id="flow-title">ゲームの流れ</h1>
-        <p className="tutorial-lead">まずは全体の順番を見てから、最初の操作を実際にやってみましょう。</p>
+        <p className="tutorial-lead">最初の配置のあと、探知・駒配置・フラッグ・攻撃の順でターンが進みます。まず全体の順番を見てから、選んだ陣営の操作を体験します。</p>
         <ol className="tutorial-flow-list">
           {steps.map((step, index) => (
             <li className={`tutorial-flow-step${step.active ? ' is-active' : ''}`} key={step.number}>

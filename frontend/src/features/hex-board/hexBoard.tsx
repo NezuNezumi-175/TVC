@@ -39,6 +39,7 @@ export interface HexBoardProps {
   attackEvents?: AttackEvent[];
   selectedCoord?: Coord | null;
   highlightedCoords?: Coord[];
+  scanAreaCoords?: Coord[];
   synergyCoords?: Coord[];
   myFlags?: Coord[];
   markers?: Coord[];
@@ -54,6 +55,7 @@ export default function HexBoard({
   attackEvents = [],
   selectedCoord = null,
   highlightedCoords = [],
+  scanAreaCoords = [],
   synergyCoords = [],
   myFlags = [],
   markers = [],
@@ -112,6 +114,7 @@ export default function HexBoard({
           const isHighlighted = highlightedCoords.some((c) =>
             sameCoord(c, tile.coord),
           );
+          const isScanArea = scanAreaCoords.some((c) => sameCoord(c, tile.coord));
           const isSynergy = synergyCoords.some((c) => sameCoord(c, tile.coord));
           const hasFlag = myFlags.some((c) => sameCoord(c, tile.coord));
           const hasMarker = markers.some((c) => sameCoord(c, tile.coord));
@@ -134,6 +137,9 @@ export default function HexBoard({
           } else if (isSynergy) {
             strokeColor = "#67e8f9";
             strokeWidth = 3;
+          } else if (isScanArea) {
+            strokeColor = "#67e8f9";
+            strokeWidth = 2.5;
           } else if (isHighlighted) {
             strokeColor = "#f87171";
             strokeWidth = 2.5;
