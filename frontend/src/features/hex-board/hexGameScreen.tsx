@@ -71,6 +71,28 @@ const PHASE_LABEL: Record<GameView["phase"], string> = {
 };
 const TURN_PHASES: GameView["phase"][] = ["Scan", "Placement", "Flagging", "Attack"];
 
+const SYNERGY_CARDS: Record<Side, { name: string; pieces: PieceKind[]; example: string; context: string; effect: string; condition: string; source: string }[]> = {
+  Attacker: [
+    { name: "侵入から暗号化へ", pieces: ["Anonymous", "Trojan", "Attack"], example: "Colonial Pipeline事件（2021）", context: "DarkSideランサムウェアによるパイプライン事業者の侵害を参考にした構成です。", effect: "攻撃回数が2回増加します。", condition: "スパイウェア・トロイの木馬・ランサムウェアを一直線に並べます。", source: "https://www.fbi.gov/news/press-releases/fbi-statement-on-compromise-of-colonial-pipeline-networks" },
+    { name: "ワーム拡散と暗号化", pieces: ["Distributed", "Attack", "Trojan"], example: "WannaCry事件（2017）", context: "SMBの脆弱性を悪用し、ワームとして拡散しながらファイルを暗号化した事例を参考にしています。", effect: "攻撃回数が2回増加します。", condition: "ワーム・ランサムウェア・トロイの木馬を一直線に並べます。", source: "https://www.cisa.gov/sites/default/files/FactSheets/NCCIC%20ICS_FactSheet_WannaCry_Ransomware_S508C.pdf" },
+    { name: "侵入経路から影響拡大", pieces: ["Distributed", "Trojan", "Attack", "DDoS"], example: "SolarWinds Orion侵害（2020）", context: "改ざんされたソフトウェア更新を起点とするサプライチェーン侵害と、その後の標的型活動を参考にしています。", effect: "攻撃回数が3回増加します。", condition: "ワーム・トロイの木馬・ランサムウェア・DDoSを順番に一直線に並べます。", source: "https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-352a" },
+  ],
+  Defender: [
+    { name: "ゼロトラスト検証", pieces: ["Vpn", "Secure", "AntiVirus"], example: "ゼロトラスト・アーキテクチャ", context: "接続元を信頼せず、アクセスごとに検証し、端末の状態も確認する考え方です。", effect: "通信解析駒の周囲にバリアを1付与します。", condition: "EDR・通信解析・逆探知を一直線に並べます。", source: "https://www.cisa.gov/sites/default/files/2023-04/zero_trust_maturity_model_v2_508.pdf" },
+    { name: "ネットワーク分割", pieces: ["FW", "Secure", "FW"], example: "ネットワークセグメンテーション", context: "ネットワークを分けて通信を制御し、侵入後の横展開を抑える対策です。", effect: "中央の通信解析駒の周囲にバリアを1付与します。", condition: "通信解析駒を挟んで両側にFWを一直線に置きます。", source: "https://www.cisa.gov/sites/default/files/publications/AA22-040A_2021_Trends_Show_Increased_Globalized_Threat_of_Ransomware_508.pdf" },
+    { name: "多層防御と復旧", pieces: ["Backup", "Vpn", "Secure", "AntiVirus"], example: "CISAのランサムウェア対策ガイダンス", context: "ネットワーク分割、端末監視、オフラインバックアップを組み合わせる多層防御を参考にしています。", effect: "通信解析駒の周囲にバリアを2付与します。", condition: "バックアップ・EDR・通信解析・逆探知を順番に一直線に並べます。", source: "https://www.cisa.gov/sites/default/files/publications/CISA_MS-ISAC_Ransomware%20Guide_S508C.pdf" },
+  ],
+};
+
+const SYNERGY_DIRECTIONS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]] as const;
+function hasSynergyLine(board: GameView["board"], pieces: PieceKind[]) {
+  return board.tiles.some((start) => start.piece === pieces[0] && SYNERGY_DIRECTIONS.some(([dq, dr]) =>
+    pieces.every((piece, index) => board.tiles.some((tile) =>
+      tile.piece === piece && tile.coord.q === start.coord.q + dq * index && tile.coord.r === start.coord.r + dr * index,
+    )),
+  ));
+}
+
 interface HexGameScreenProps {
   roomId: string;
   playerToken: string;
@@ -219,22 +241,10 @@ export default function HexGameScreen({
     });
   });
 
-  const distance = (a: Coord, b: Coord) =>
-    (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
-  const activeSynergyCoords: Coord[] = [];
-  if (mySide === "Defender") {
-    for (const scrubber of game.board.tiles.filter((tile) => tile.piece === "DDoSScrubbing")) {
-      const adjacentFirewalls = game.board.tiles.filter(
-        (tile) => tile.piece === "FW" && distance(tile.coord, scrubber.coord) === 1,
-      );
-      if (adjacentFirewalls.length >= 2) {
-        activeSynergyCoords.push(scrubber.coord, ...adjacentFirewalls.map((tile) => tile.coord));
-        activeSynergyCoords.push(...game.board.tiles
-          .filter((tile) => tile.piece && distance(tile.coord, scrubber.coord) === 1)
-          .map((tile) => tile.coord));
-      }
-    }
-  }
+  const sideSynergies = SYNERGY_CARDS[mySide].map((synergy) => ({
+    ...synergy,
+    active: hasSynergyLine(game.board, synergy.pieces),
+  }));
 
   return (
     <main
@@ -289,7 +299,9 @@ export default function HexGameScreen({
             attackEvents={game.phase === "Attack" ? game.attack_events : []}
             selectedCoord={selectedCoord}
             highlightedCoords={placementCandidates}
-            synergyCoords={activeSynergyCoords}
+            synergyCoords={sideSynergies.filter((synergy) => synergy.active).flatMap((synergy) =>
+              game.board.tiles.filter((tile) => synergy.pieces.includes(tile.piece as PieceKind)).map((tile) => tile.coord),
+            )}
             myFlags={game.my_flags}
             markers={markers}
             scanRecords={game.my_scan_records}
@@ -345,12 +357,6 @@ export default function HexGameScreen({
               赤く光るマスは、自分の駒から2マス先のトロイの木馬配置候補です。
             </p>
           )}
-          {activeSynergyCoords.length > 0 && (
-            <p style={{ color: "#67e8f9", margin: 0, fontSize: "12px" }}>
-              水色で囲まれたスクラビングとFWの組み合わせがシナジーを形成し、周囲の味方にバリアを付与します。
-            </p>
-          )}
-
           {game.waiting_for_opponent && (
             <p style={{ color: "#facc15", margin: 0 }}>
               相手の確定を待っています…
@@ -492,6 +498,24 @@ export default function HexGameScreen({
 
         </aside>
       </div>
+      <section aria-label="シナジー効果" style={{ maxWidth: "1100px", margin: "22px auto 0", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "16px" }}>
+        {([true, false] as const).map((active) => {
+          const cards = sideSynergies.filter((synergy) => synergy.active === active);
+          return <div key={String(active)} style={{ padding: "14px", borderRadius: "10px", background: "#1e293b", border: `1px solid ${active ? "#22d3ee" : "#475569"}` }}>
+            <h3 style={{ margin: "0 0 10px", color: active ? "#67e8f9" : "#cbd5e1" }}>{active ? "発動シナジー効果" : "不発動シナジー効果"}</h3>
+            {cards.length === 0 ? <p style={{ margin: 0, color: "#94a3b8", fontSize: "13px" }}>該当するシナジーはありません。</p> : cards.map((synergy) => <article key={synergy.name} style={{ marginTop: "10px", padding: "12px", borderRadius: "8px", background: "#0f172a", border: "1px solid #334155" }}>
+              <strong>{synergy.name}</strong>
+              <p style={{ margin: "8px 0 4px", color: "#fbbf24", fontSize: "12px" }}>現実の例：{synergy.example}</p>
+              <p style={{ margin: "4px 0", color: "#cbd5e1", fontSize: "12px", lineHeight: 1.5 }}>{synergy.context}</p>
+              <a href={synergy.source} target="_blank" rel="noreferrer" style={{ color: "#7dd3fc", fontSize: "11px" }}>参考資料（公的機関）</a>
+              <p style={{ margin: "4px 0", color: "#64748b", fontSize: "11px" }}>駒の組み合わせと数値効果は、現実の事例・対策をもとにしたゲーム用の簡略化です。</p>
+              <p style={{ margin: "6px 0", color: "#e2e8f0", fontSize: "12px" }}><b>効果：</b>{synergy.effect}</p>
+              <p style={{ margin: "4px 0", color: "#94a3b8", fontSize: "12px" }}><b>駒の配置：</b>{synergy.pieces.map((piece) => PIECE_OPTIONS.Attacker.find((entry) => entry.kind === piece)?.label ?? PIECE_OPTIONS.Defender.find((entry) => entry.kind === piece)?.label ?? "バックアップ").join(" → ")}</p>
+              <p style={{ margin: "4px 0 0", color: "#94a3b8", fontSize: "12px" }}><b>条件：</b>{synergy.condition}{!active && "（盤面にこの並びが揃うと発動）"}</p>
+            </article>)}
+          </div>;
+        })}
+      </section>
     </main>
   );
 }

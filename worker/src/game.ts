@@ -95,6 +95,45 @@ const hexDist = (a: Coord, b: Coord) =>
     Math.abs(a.q + a.r - b.q - b.r)) /
   2;
 
+const lineDirections = dirs;
+const hasLinePattern = (board: Board, kinds: PieceKind[]): Coord | null => {
+  for (const start of board.tiles) {
+    if (start.piece !== kinds[0]) continue;
+    for (const [dq, dr] of lineDirections) {
+      const matches = kinds.every((kind, index) =>
+        tileOfBoard(board, { q: start.coord.q + dq * index, r: start.coord.r + dr * index })?.piece === kind,
+      );
+      if (matches) return start.coord;
+    }
+  }
+  return null;
+};
+
+const ATTACKER_SYNERGIES: { pieces: PieceKind[]; bonus: number }[] = [
+  { pieces: ["Anonymous", "Trojan", "Attack"], bonus: 2 },
+  { pieces: ["Distributed", "Attack", "Trojan"], bonus: 2 },
+  { pieces: ["Distributed", "Trojan", "Attack", "DDoS"], bonus: 3 },
+];
+const DEFENDER_SYNERGIES: { pieces: PieceKind[]; barrier: number }[] = [
+  { pieces: ["Vpn", "Secure", "AntiVirus"], barrier: 1 },
+  { pieces: ["FW", "Secure", "FW"], barrier: 1 },
+  { pieces: ["Backup", "Vpn", "Secure", "AntiVirus"], barrier: 2 },
+];
+const activeDefenderSynergies = (board: Board) =>
+  DEFENDER_SYNERGIES.flatMap((synergy) => {
+    const start = hasLinePattern(board, synergy.pieces);
+    if (!start) return [];
+    const secureIndex = synergy.pieces.indexOf("Secure");
+    const direction = lineDirections.find(([dq, dr]) =>
+      synergy.pieces.every((kind, index) =>
+        tileOfBoard(board, { q: start.q + dq * index, r: start.r + dr * index })?.piece === kind,
+      ),
+    );
+    return direction
+      ? [{ center: { q: start.q + direction[0] * secureIndex, r: start.r + direction[1] * secureIndex }, barrier: synergy.barrier }]
+      : [];
+  });
+
 /** 自陣営の駒から、置ける距離（隣は1、2マス先は2）にあるか */
 const reachable = (g: Game, c: Coord, side: Side, range: PlacementRange) => {
   const want = range === "TwoAway" ? 2 : 1;
@@ -126,7 +165,11 @@ const attackCount = (g: Game, side: Side, board: Board = g.board) => {
     ).length;
     return sum + (adjacentRansomware >= 4 ? 4 : 0);
   }, 0);
-  return baseCount + trojanBonuses;
+  const synergyBonuses = ATTACKER_SYNERGIES.reduce(
+    (sum, synergy) => sum + (hasLinePattern(board, synergy.pieces) ? synergy.bonus : 0),
+    0,
+  );
+  return baseCount + trojanBonuses + synergyBonuses;
 };
 const ensure: (ok: unknown, message: string) => asserts ok = (ok, message) => {
   if (!ok) throw new Error(message);
@@ -197,22 +240,8 @@ function resolveBarrierEffects(g: Game) {
   ))
     grantBarrier(g, firewall.coord, 1);
 
-  // Newly placed scrubbers or firewalls can activate the synergy in either order.
-  for (const scrubber of g.board.tiles.filter(
-    (tile) => tile.piece === "DDoSScrubbing",
-  )) {
-    const adjacentFirewalls = neighbors(scrubber.coord)
-      .map((neighbor) => tileOf(g, neighbor))
-      .filter((tile) => tile?.piece === "FW");
-    const triggeredThisTurn =
-      scrubber.placed_turn === g.turn ||
-      adjacentFirewalls.some((firewall) => firewall?.placed_turn === g.turn);
-    if (triggeredThisTurn && adjacentFirewalls.length >= 2) {
-      ensureBarrier(g, scrubber.coord, 2);
-      for (const firewall of adjacentFirewalls)
-        ensureBarrier(g, firewall!.coord, 2);
-    }
-  }
+  for (const synergy of activeDefenderSynergies(g.board))
+    ensureBarrier(g, synergy.center, synergy.barrier);
 }
 function resolveScrubbing(g: Game) {
   const destroyed = new Set<string>();
