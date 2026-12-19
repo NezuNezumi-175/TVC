@@ -83,9 +83,7 @@ export default function LobbyPage() {
     <main className="app">
       <header className="header">
         <div className="logo">C<span>×</span>C</div>
-        <div className="header-label">
-          ONLINE CARD BATTLE
-        </div>
+          <div className="header-label">オンライン対戦</div>
       </header>
 
       <section
@@ -94,32 +92,32 @@ export default function LobbyPage() {
       >
         <div className="lobby-heading">
           <p className="lobby-eyebrow">
-            MULTIPLAYER LOBBY
+            対戦ロビー
           </p>
 
-          <h1 id="lobby-title">ROOM</h1>
+          <h1 id="lobby-title">対戦する</h1>
 
           <p>
-            対戦部屋を作成するか、既存の部屋に参加してください。
+            新しい部屋を作るか、部屋番号を入力して参加できます。
           </p>
         </div>
 
         <div className="lobby-options">
           <article className="lobby-card">
             <div className="lobby-card-number">
-              01 / CREATE
+              01　部屋を作る
             </div>
 
             <h2>部屋を作成</h2>
 
-            <p>新しい対戦部屋を作成します。</p>
+            <p>部屋を作ったら、相手に部屋番号を伝えましょう。</p>
 
             <button
               className="lobby-button"
               onClick={handleCreateRoom}
               disabled={loading}
             >
-              {loading ? 'PLEASE WAIT...' : 'CREATE ROOM'}
+              {loading ? '部屋を作成しています…' : '部屋を作る'}
               <span aria-hidden="true"> →</span>
             </button>
           </article>
@@ -129,15 +127,15 @@ export default function LobbyPage() {
             onSubmit={handleJoinRoom}
           >
             <div className="lobby-card-number">
-              02 / JOIN
+              02　部屋に参加
             </div>
 
             <h2>部屋に参加</h2>
 
-            <p>部屋番号を入力してください。</p>
+            <p>相手から教えてもらった部屋番号を入力してください。</p>
 
             <label htmlFor="room-code">
-              ROOM CODE
+              部屋番号
             </label>
 
             <input
@@ -157,7 +155,7 @@ export default function LobbyPage() {
               type="submit"
               disabled={loading}
             >
-              {loading ? 'PLEASE WAIT...' : 'JOIN ROOM'}
+              {loading ? '参加しています…' : '部屋に参加する'}
               <span aria-hidden="true"> →</span>
             </button>
           </form>
@@ -174,13 +172,13 @@ export default function LobbyPage() {
           onClick={() => navigate('/')}
           disabled={loading}
         >
-          ← BACK TO TITLE
+          ← タイトルへ戻る
         </button>
       </section>
 
       <footer className="footer">
         <span>CRACKER VS COMPANY</span>
-        <span>WEB EDITION / DEVELOPMENT BUILD</span>
+        <span>ブラウザ版</span>
       </footer>
     </main>
   )

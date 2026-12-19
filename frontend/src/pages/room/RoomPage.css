@@ -1,5 +1,3 @@
-/* 部屋画面 */
-
 .result-screen {
   min-height: 100vh;
   display: flex;
@@ -9,59 +7,44 @@
 .result-panel {
   width: min(100% - 32px, 620px);
   margin: auto;
-  padding: 56px 32px;
+  padding: 48px 32px;
   text-align: center;
-  background: #ffffff08;
-  border: 1px solid #ffffff20;
-  border-radius: 8px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  box-shadow: 0 18px 44px #252c4112;
 }
 
 .result-panel h1 {
   margin: 18px 0 8px;
-  color: #e7a84b;
-  font-family: 'Orbitron', sans-serif;
+  color: var(--color-gold);
+  font-family: var(--font-display);
   font-size: clamp(38px, 9vw, 64px);
-  letter-spacing: 4px;
+  letter-spacing: 2px;
 }
 
-.result-message {
-  color: #f2f0f5;
-  font-size: 20px;
-}
+.result-message { color: var(--color-text); font-size: 20px; }
 
 .result-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 12px;
   margin: 32px 0;
-  color: #aaa7b7;
-  font-size: 12px;
+  color: var(--color-subtext);
+  font-size: 13px;
 }
 
 .result-stats span {
   display: grid;
   gap: 8px;
   padding: 14px 8px;
-  background: #101116;
-  border-radius: 4px;
+  background: var(--color-bg);
+  border-radius: 10px;
 }
 
-.result-stats strong {
-  color: #fff;
-  font-size: 20px;
-}
-
-.result-panel .start-game-button,
-.result-panel .back-button {
-  max-width: 360px;
-  display: block;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.result-panel .room-message {
-  margin: 18px 0 0;
-}
+.result-stats strong { color: var(--color-text); font-size: 20px; }
+.result-panel .start-game-button, .result-panel .back-button { max-width: 360px; display: block; margin-left: auto; margin-right: auto; }
+.result-panel .room-message { margin: 18px 0 0; }
 
 .room-screen {
   width: 100%;
@@ -71,203 +54,66 @@
   text-align: center;
 }
 
-.room-heading h1 {
-  font-family: 'Orbitron', sans-serif;
-  font-size: 52px;
-  letter-spacing: 5px;
-  margin: 0;
-}
+.room-heading h1 { font-family: var(--font-display); font-size: 48px; letter-spacing: 0; margin: 0; }
+.room-heading p:last-child { color: var(--color-subtext); font-size: 15px; margin-top: 14px; }
+.eyebrow { color: var(--color-gold); font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 
-.room-heading p:last-child {
-  color: #aaa7b7;
-  font-size: 14px;
-  margin-top: 18px;
-}
-
-.room-options {
+.room-id-panel {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-top: 55px;
-  text-align: left;
+  gap: 6px;
+  width: min(100%, 360px);
+  margin: 30px auto;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px #252c410a;
 }
 
-.room-card {
-  padding: 35px;
-  background: #ffffff08;
-  border: 1px solid #ffffff20;
-  border-radius: 8px;
-}
+.room-id-panel span { color: var(--color-subtext); font-size: 13px; }
+.room-id-panel strong { color: var(--color-text); font-family: var(--font-display); font-size: 30px; letter-spacing: 5px; }
 
-.room-card-number {
-  color: #e7a84b;
-  font-family: 'Orbitron', sans-serif;
-  font-size: 11px;
-  letter-spacing: 2px;
-}
+.player-slots { display: grid; grid-template-columns: 1fr auto 1fr; gap: 24px; align-items: center; margin: 30px 0; }
+.player-slot { padding: 26px 18px; background: #fff; border: 1px solid var(--color-border); border-radius: 16px; box-shadow: 0 10px 26px #252c410a; }
+.player-role { color: var(--color-subtext); font-family: var(--font-display); font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+.player-icon { display: grid; place-items: center; width: 54px; height: 54px; margin: 14px auto; border-radius: 50%; background: #fce7e9; color: var(--color-gold); font-weight: 800; }
+.player-icon.guest { background: #eceef4; color: var(--color-text); }
+.player-slot h2 { margin: 8px 0; font-size: 19px; }
+.player-status { display: inline-block; padding: 5px 10px; border-radius: 99px; background: #eceef4; color: var(--color-subtext); font-size: 13px; }
+.player-status.ready { background: #e5f5ec; color: #247346; }
+.versus { color: var(--color-gold); font-family: var(--font-display); font-weight: 800; }
+.room-actions { max-width: 540px; margin: 0 auto; }
 
-.room-card h2 {
-  font-size: 25px;
-  margin: 22px 0 10px;
-}
-
-.room-card p {
-  color: #aaa7b7;
-  font-size: 13px;
-  min-height: 22px;
-}
-
-.room-placeholder {
-  margin-top: 30px;
-  padding: 16px;
-  background: #101116;
-  border: 1px solid #ffffff18;
-  border-radius: 4px;
-  color: #c5c2ce;
-  font-size: 13px;
-}
-
-.status-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 10px;
-  border-radius: 50%;
-  background: #e7a84b;
-}
-
-.room-card label {
-  display: block;
-  margin-top: 30px;
-  margin-bottom: 10px;
-  color: #e7a84b;
-  font-family: 'Orbitron', sans-serif;
-  font-size: 11px;
-  letter-spacing: 2px;
-}
-
-.room-card input {
-  width: 100%;
-  padding: 15px;
-  background: #101116;
-  border: 1px solid #ffffff30;
-  border-radius: 4px;
-  color: white;
-  outline: none;
-}
-
-.room-card input:focus {
-  border-color: #e7a84b;
-}
-
-.room-card input::placeholder {
-  color: #777481;
-}
-
-.room-button {
-  width: 100%;
-  margin-top: 25px;
-  padding: 16px;
-  background: #e7a84b;
-  color: #17151b;
-  border: none;
-  border-radius: 4px;
-  font-family: 'Orbitron', sans-serif;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 2px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.room-button:hover {
-  background: #ffd18a;
-  transform: translateY(-2px);
-}
-
-.room-message {
-  margin-top: 30px;
-  color: #e7a84b;
-  font-size: 13px;
-}
-
-.back-button {
-  margin-top: 35px;
-  padding: 12px 20px;
-  background: transparent;
-  border: 1px solid #ffffff30;
-  border-radius: 4px;
-  color: #aaa7b7;
-  font-family: 'Orbitron', sans-serif;
-  font-size: 11px;
-  letter-spacing: 1px;
-  cursor: pointer;
-}
-
-.back-button:hover {
-  color: white;
-  border-color: #e7a84b;
-}
-
-
-/* ゲーム開始ボタン */
-
-.start-game-button {
+.room-button, .start-game-button {
   width: 100%;
   margin-top: 15px;
-  padding: 18px;
-  background: linear-gradient(135deg, #e7a84b, #ffd18a);
-  color: #17151b;
-  border: none;
-  border-radius: 4px;
-  font-family: 'Orbitron', sans-serif;
-  font-size: 14px;
-  font-weight: 900;
-  letter-spacing: 3px;
+  padding: 15px 18px;
+  background: var(--color-gold);
+  color: #fff;
+  border: 0;
+  border-radius: 11px;
+  font-family: var(--font-main);
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
-  transition: 0.2s;
+  transition: transform .18s, background .18s;
 }
 
-.start-game-button:hover:not(:disabled) {
-  transform: translateY(-3px);
-  box-shadow: 0 5px 20px #e7a84b40;
-}
+.room-button:hover, .start-game-button:hover:not(:disabled) { background: #d9323e; transform: translateY(-2px); }
+.room-message { margin-top: 20px; color: var(--color-subtext); font-size: 14px; line-height: 1.7; }
+.back-button { margin-top: 28px; padding: 11px 18px; background: transparent; border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-subtext); font-family: var(--font-main); font-size: 14px; cursor: pointer; }
+.back-button:hover { color: var(--color-text); border-color: var(--color-gold); }
+.start-game-button:disabled { background: #dddfe6; color: #858b9a; cursor: not-allowed; }
+.api-error { color: #c62832; text-align: center; margin: 20px 0; font-size: 14px; }
 
-.start-game-button:disabled {
-  background: #44414a;
-  color: #888590;
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-.api-error {
-  color: #ff7777;
-  text-align: center;
-  margin: 20px 0;
-  font-size: 14px;
-}
+button:focus-visible { outline: 3px solid #f1404b66; outline-offset: 3px; }
 
 @media (max-width: 650px) {
-
-  .room-screen {
-    padding-top: 45px;
-  }
-
-  .room-heading h1 {
-    font-size: 40px;
-  }
-
-  .room-options {
-    grid-template-columns: 1fr;
-    margin-top: 35px;
-  }
-
-  .room-card {
-    padding: 25px;
-  }
-
-  footer {
-    flex-direction: column;
-    text-align: center;
-  }
+  .room-screen { padding: 45px 0 55px; }
+  .room-heading h1 { font-size: 38px; }
+  .player-slots { grid-template-columns: 1fr; gap: 12px; }
+  .versus { padding: 0; }
+  .player-slot { padding: 20px 16px; }
+  .result-panel { padding: 36px 22px; }
+  footer { flex-direction: column; text-align: center; }
 }

@@ -1,11 +1,11 @@
 :root {
-  --color-bg: #101116;
-  --color-gold: #e7a84b;
-  --color-gold-light: #ffd18a;
-  --color-text: #f5f5f5;
-  --color-subtext: #aaa7b7;
-  --color-border: #ffffff20;
+  --color-bg: #f4f5f9;
+  --color-gold: #f1404b;
+  --color-gold-light: #ff737b;
+  --color-text: #252c41;
+  --color-subtext: #626a7e;
+  --color-border: #dddfe6;
 
   --font-main: 'Noto Sans JP', sans-serif;
-  --font-display: 'Orbitron', sans-serif;
+  --font-display: 'DM Sans', 'Noto Sans JP', sans-serif;
 }

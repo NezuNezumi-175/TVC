@@ -230,12 +230,12 @@ export default function RoomPage() {
             <div className="logo">
               C<span>×</span>C
             </div>
-            <div className="header-label">HEX STRATEGY BATTLE</div>
+            <div className="header-label">オンライン対戦</div>
           </header>
           <section className="result-panel" aria-labelledby="result-title">
-            <p className="eyebrow">ROOM {room.room_id} · GAME RESULT</p>
+            <p className="eyebrow">対戦結果　{room.room_id}</p>
             <h1 id="result-title">
-              {room.game.winner === mySide ? "VICTORY" : "DEFEAT"}
+              {room.game.winner === mySide ? "勝利" : "敗北"}
             </h1>
             <p className="result-message">
               {room.game.winner === mySide
@@ -244,10 +244,10 @@ export default function RoomPage() {
             </p>
             <div className="result-stats">
               <span>
-                最終ターン <strong>{room.game.turn}</strong>
+              最終ターン<strong>{room.game.turn}</strong>
               </span>
               <span>
-                核サーバー被弾数 <strong>{room.game.core_hits}</strong>
+              コアサーバーへの攻撃<strong>{room.game.core_hits}回</strong>
               </span>
             </div>
             <button
@@ -280,8 +280,8 @@ export default function RoomPage() {
             )}
           </section>
           <footer className="footer">
-            <span>HEX STRATEGY BATTLE</span>
-            <span>WEB EDITION / DEVELOPMENT BUILD</span>
+            <span>CRACKER VS COMPANY</span>
+            <span>ブラウザ版</span>
           </footer>
         </main>
       );
@@ -290,7 +290,7 @@ export default function RoomPage() {
     if (!game) {
       return (
         <main className="app">
-          <p className="room-message">ゲーム盤面を読み込んでいます...</p>
+          <p className="room-message">ゲーム画面を準備しています…</p>
           {error && (
             <p role="alert" className="api-error">
               {error}
@@ -317,18 +317,18 @@ export default function RoomPage() {
         <div className="logo">
           C<span>×</span>C
         </div>
-        <div className="header-label">HEX STRATEGY BATTLE</div>
+        <div className="header-label">オンライン対戦</div>
       </header>
 
       <section className="room-screen">
         <div className="room-heading">
-          <p className="eyebrow">WAITING ROOM</p>
-          <h1>ROOM</h1>
-          <p>対戦相手と合流して、ゲーム開始を待ちましょう。</p>
+          <p className="eyebrow">対戦ルーム</p>
+          <h1>対戦の準備</h1>
+          <p>相手が参加したら、2人とも「準備完了」を押してください。</p>
         </div>
 
         <div className="room-id-panel">
-          <span>ROOM ID</span>
+          <span>部屋番号（相手に共有してください）</span>
           <strong>{roomId}</strong>
         </div>
 
@@ -360,7 +360,7 @@ export default function RoomPage() {
                   {opponentJoined ? (role === "host" ? "G" : "H") : "?"}
                 </div>
 
-                <h2>{opponentJoined ? "対戦相手" : "参加者待ち"}</h2>
+                <h2>{opponentJoined ? "対戦相手" : "参加者を待っています"}</h2>
 
                 <span
                   className={`player-status ${opponentReady ? "ready" : ""}`}
@@ -380,7 +380,7 @@ export default function RoomPage() {
                 onClick={handleReady}
                 disabled={loading || room.started}
               >
-                {myReady ? "準備を取り消す" : "準備完了"}
+                  {myReady ? "準備を取り消す" : "準備完了にする"}
               </button>
 
               {role === "host" && (
@@ -389,7 +389,7 @@ export default function RoomPage() {
                   disabled={loading || !bothReady || room.started}
                   onClick={handleStart}
                 >
-                  {room.started ? "GAME STARTED" : "GAME START"}
+                  {room.started ? "対戦を開始しました" : "対戦を開始する"}
                 </button>
               )}
 
@@ -407,7 +407,7 @@ export default function RoomPage() {
         )}
 
         {!room && !error && (
-          <p className="room-message">部屋情報を取得しています...</p>
+          <p className="room-message">部屋の情報を読み込んでいます…</p>
         )}
 
         {error && (
@@ -421,13 +421,13 @@ export default function RoomPage() {
           disabled={loading || !playerToken}
           onClick={() => void handleLeaveRoom()}
         >
-          {loading ? "退出中..." : "← ロビーへ戻る"}
+          {loading ? "退出しています…" : "← ロビーへ戻る"}
         </button>
       </section>
 
       <footer className="footer">
-        <span>HEX STRATEGY BATTLE</span>
-        <span>WEB EDITION / DEVELOPMENT BUILD</span>
+        <span>CRACKER VS COMPANY</span>
+        <span>ブラウザ版</span>
       </footer>
     </main>
   );

@@ -2,13 +2,7 @@
   min-height: 100vh;
   padding: 0 8%;
 
-  background:
-    radial-gradient(
-      ellipse at 50% 35%,
-      #29263b 0%,
-      transparent 55%
-    ),
-    var(--color-bg);
+  background: var(--color-bg);
 
   display: flex;
   flex-direction: column;

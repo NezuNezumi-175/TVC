@@ -11,7 +11,7 @@
   color: var(--color-text);
   font-family: var(--font-display);
   font-size: clamp(40px, 6vw, 52px);
-  letter-spacing: 5px;
+  letter-spacing: 0;
 }
 
 .lobby-heading > p:last-child {
@@ -40,8 +40,9 @@
   min-width: 0;
   padding: 32px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: #ffffff08;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 30px #252c410d;
 }
 
 .lobby-card-number {
@@ -75,10 +76,10 @@
 .lobby-card input {
   width: 100%;
   padding: 14px;
-  border: 1px solid #ffffff30;
-  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
   outline: none;
-  background: #101116;
+  background: #f4f5f9;
   color: var(--color-text);
 }
 
@@ -87,7 +88,7 @@
 }
 
 .lobby-card input::placeholder {
-  color: #777481;
+  color: #858b9a;
 }
 
 .lobby-button {
@@ -96,9 +97,9 @@
   margin-top: 24px;
   padding: 14px;
   border: 1px solid var(--color-gold);
-  border-radius: 4px;
+  border-radius: 10px;
   background: var(--color-gold);
-  color: #17151b;
+  color: #fff;
   font-family: var(--font-display);
   font-size: 12px;
   font-weight: 900;
@@ -110,9 +111,10 @@
 }
 
 .lobby-button:hover {
-  background: var(--color-gold-light);
+  background: #d9323e;
   transform: translateY(-2px);
 }
+.lobby-button:disabled { opacity: .65; cursor: wait; }
 
 .lobby-button:focus-visible,
 .lobby-back-button:focus-visible {
@@ -123,8 +125,8 @@
 .lobby-back-button {
   margin-top: 32px;
   padding: 12px 20px;
-  border: 1px solid #ffffff30;
-  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
   background: transparent;
   color: var(--color-subtext);
   font-family: var(--font-display);
@@ -137,9 +139,10 @@
   border-color: var(--color-gold);
   color: var(--color-text);
 }
+.lobby-back-button:disabled { opacity: .6; cursor: wait; }
 
 .api-error {
-  color: #ff7777;
+  color: #c62832;
   text-align: center;
   margin: 20px 0;
   font-size: 14px;
