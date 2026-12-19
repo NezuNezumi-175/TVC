@@ -9,6 +9,7 @@ pub struct TileView {
     pub coord: Coord,
     pub is_core: bool,
     pub immobile_turns: u8,
+    pub barrier: u8,
     /// 見えるのは自分の駒だけ。相手の駒は None になる
     pub piece: Option<PieceKind>,
 }
@@ -27,6 +28,7 @@ pub fn board_view_for(board: &Board, viewer: Side) -> BoardView {
             coord: t.coord,
             is_core: t.is_core,
             immobile_turns: t.immobile_turns,
+            barrier: t.barrier,
             piece: t.piece.filter(|p| p.side() == viewer),
         })
         .collect();

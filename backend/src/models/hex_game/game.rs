@@ -160,6 +160,7 @@ impl Game {
         self.require_active(side, Phase::Planning)?;
         let placed = *self.placed_this_turn.get(side);
         placement::place_piece(&mut self.board, side, kind, coord, placed)?;
+        self.board.tile_mut(coord).unwrap().placed_turn = self.turn;
         *self.placed_this_turn.get_mut(side) += 1;
         Ok(())
     }
@@ -221,6 +222,8 @@ impl Game {
         // 先に減らすので、このあとの攻撃で壊れたタイルは、次のターンの間ずっと不動になる
         self.board.tick_immobile();
 
+        resolve_barrier_effects(&mut self.board, self.turn);
+
         let report = resolve_attacks(&mut self.board, &self.flags, pick);
         self.core_hits += report.core_hits;
 
@@ -264,6 +267,37 @@ impl Game {
             turn: self.turn,
             core_hits: self.core_hits,
             winner: self.winner,
+        }
+    }
+}
+
+fn resolve_barrier_effects(board: &mut Board, turn: u32) {
+    let firewalls: Vec<_> = board.tiles().iter()
+        .filter(|t| t.piece == Some(PieceKind::Fw)).map(|t| t.coord).collect();
+    for &coord in &firewalls {
+        if board.tile(coord).is_some_and(|t| t.placed_turn == turn) {
+            for neighbor in coord.neighbors() {
+                if let Some(tile) = board.tile_mut(neighbor) {
+                    if tile.piece.is_some_and(|p| p.side() == Side::Defender) {
+                        tile.barrier = tile.barrier.saturating_add(1);
+                    }
+                }
+            }
+        }
+    }
+    let scrubbers: Vec<_> = board.tiles().iter()
+        .filter(|t| t.piece == Some(PieceKind::DDoSScrubbing)).map(|t| (t.coord, t.placed_turn)).collect();
+    for (coord, placed_turn) in scrubbers {
+        let adjacent: Vec<_> = coord.neighbors().into_iter().filter(|n|
+            board.tile(*n).is_some_and(|t| t.piece == Some(PieceKind::Fw))
+        ).collect();
+        if adjacent.len() < 2 || (placed_turn != turn && !adjacent.iter().any(|n| board.tile(*n).is_some_and(|t| t.placed_turn == turn))) { continue; }
+        for center in std::iter::once(coord).chain(adjacent) {
+            for neighbor in center.neighbors() {
+                if let Some(tile) = board.tile_mut(neighbor) {
+                    if tile.piece.is_some_and(|p| p.side() == Side::Defender) { tile.barrier = tile.barrier.max(2); }
+                }
+            }
         }
     }
 }

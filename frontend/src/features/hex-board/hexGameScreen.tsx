@@ -161,12 +161,30 @@ export default function HexGameScreen({
     if (game.phase !== "Planning" || !selectedPiece || game.my_placements_left <= 0) {
       return false;
     }
+    const placementDistance = selectedPiece === "Trojan" ? 2 : 1;
     return ownPieceTiles.some((pieceTile) => {
       const dq = Math.abs(pieceTile.coord.q - coord.q);
       const dr = Math.abs(pieceTile.coord.r - coord.r);
-      return (dq + dr + Math.abs(pieceTile.coord.q + pieceTile.coord.r - coord.q - coord.r)) / 2 === 1;
+      return (dq + dr + Math.abs(pieceTile.coord.q + pieceTile.coord.r - coord.q - coord.r)) / 2 <= placementDistance;
     });
   });
+
+  const distance = (a: Coord, b: Coord) =>
+    (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+  const activeSynergyCoords: Coord[] = [];
+  if (mySide === "Defender") {
+    for (const scrubber of game.board.tiles.filter((tile) => tile.piece === "DDoSScrubbing")) {
+      const adjacentFirewalls = game.board.tiles.filter(
+        (tile) => tile.piece === "FW" && distance(tile.coord, scrubber.coord) === 1,
+      );
+      if (adjacentFirewalls.length >= 2) {
+        activeSynergyCoords.push(scrubber.coord, ...adjacentFirewalls.map((tile) => tile.coord));
+        activeSynergyCoords.push(...game.board.tiles
+          .filter((tile) => tile.piece && distance(tile.coord, scrubber.coord) === 1)
+          .map((tile) => tile.coord));
+      }
+    }
+  }
 
   return (
     <main
@@ -201,6 +219,7 @@ export default function HexGameScreen({
             board={game.board}
             selectedCoord={selectedCoord}
             highlightedCoords={placementCandidates}
+            synergyCoords={activeSynergyCoords}
             myFlags={game.my_flags}
             markers={markers}
             scanRecords={game.my_scan_records}
@@ -245,6 +264,17 @@ export default function HexGameScreen({
               </>
             )}
           </div>
+
+          {selectedPiece === "Trojan" && (
+            <p style={{ color: "#fca5a5", margin: 0, fontSize: "12px" }}>
+              赤く光るマスは、自分の駒から2マス先のトロイの木馬配置候補です。
+            </p>
+          )}
+          {activeSynergyCoords.length > 0 && (
+            <p style={{ color: "#67e8f9", margin: 0, fontSize: "12px" }}>
+              水色で囲まれたスクラビングとFWの組み合わせがシナジーを形成し、周囲の味方にバリアを付与します。
+            </p>
+          )}
 
           {game.waiting_for_opponent && (
             <p style={{ color: "#facc15", margin: 0 }}>

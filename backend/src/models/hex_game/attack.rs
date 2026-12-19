@@ -64,12 +64,14 @@ pub fn resolve_attacks(
             continue;
         };
         if tile.is_core {
+            if tile.barrier > 0 { if let Some(t) = board.tile_mut(coord) { t.barrier -= 1; } continue; }
             if side == Side::Attacker && core_open {
                 report.core_hits += 1;
             }
             continue;
         }
         if let Some(piece) = tile.piece {
+            if tile.barrier > 0 { if let Some(t) = board.tile_mut(coord) { t.barrier -= 1; } continue; }
             // 自分の駒は壊れない。同じタイルに何回当たっても壊れるのは1回
             if piece.side() != side && !to_destroy.contains(&coord) {
                 to_destroy.push(coord);

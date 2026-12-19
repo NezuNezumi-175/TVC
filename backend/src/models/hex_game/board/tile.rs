@@ -15,6 +15,10 @@ pub struct Tile {
     /// 中央の核サーバーのタイルか
     pub is_core: bool,
     pub scan_immune: bool,
+    #[serde(default)]
+    pub barrier: u8,
+    #[serde(default)]
+    pub placed_turn: u32,
 }
 
 impl Tile {
@@ -25,6 +29,8 @@ impl Tile {
             immobile_turns: 0,
             is_core: coord == Coord::CENTER,
             scan_immune: false,
+            barrier: 0,
+            placed_turn: 0,
         }
     }
 
@@ -48,7 +54,7 @@ impl Tile {
             return Err("そこには置けません".to_string());
         }
         self.piece = Some(kind);
-        self.scan_immune = kind ==PieceKind::Anonymous;
+        self.scan_immune = kind == PieceKind::Anonymous;
         Ok(())
     }
 
@@ -56,6 +62,7 @@ impl Tile {
     pub fn destroy(&mut self) -> Option<PieceKind> {
         let destroyed = self.piece.take();
         self.scan_immune = false;
+        self.barrier = 0;
         if destroyed.is_some() {
             self.immobile_turns = IMMOBILE_TURNS;
         }

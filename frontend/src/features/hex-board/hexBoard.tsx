@@ -35,6 +35,7 @@ export interface HexBoardProps {
   board?: BoardView | null;
   selectedCoord?: Coord | null;
   highlightedCoords?: Coord[];
+  synergyCoords?: Coord[];
   myFlags?: Coord[];
   markers?: Coord[];
   scanRecords?: ScanRecord[];
@@ -46,6 +47,7 @@ export default function HexBoard({
   board,
   selectedCoord = null,
   highlightedCoords = [],
+  synergyCoords = [],
   myFlags = [],
   markers = [],
   scanRecords = [],
@@ -102,6 +104,7 @@ export default function HexBoard({
           const isHighlighted = highlightedCoords.some((c) =>
             sameCoord(c, tile.coord),
           );
+          const isSynergy = synergyCoords.some((c) => sameCoord(c, tile.coord));
           const hasFlag = myFlags.some((c) => sameCoord(c, tile.coord));
           const hasMarker = markers.some((c) => sameCoord(c, tile.coord));
           const scanRecord = latestScanByCoord.get(key);
@@ -118,8 +121,11 @@ export default function HexBoard({
           if (isSelected) {
             strokeColor = "#facc15";
             strokeWidth = 3.2;
+          } else if (isSynergy) {
+            strokeColor = "#67e8f9";
+            strokeWidth = 3;
           } else if (isHighlighted) {
-            strokeColor = "#38bdf8";
+            strokeColor = "#f87171";
             strokeWidth = 2.5;
           } else if (tile.is_core) {
             strokeColor = "#f87171";
