@@ -9,6 +9,7 @@ import {
   type Side,
   type TileView,
 } from "../../types/hexGame";
+import { generateAllCoords, isOuterRing } from "./hexMath";
 import { sendGameAction } from "../../services/hexGameApi";
 import HexBoard from "./hexBoard";
 
@@ -140,6 +141,33 @@ export default function HexGameScreen({
     return acc;
   }, {});
 
+  // 表示上で確認できる条件だけを使った配置候補。
+  // 相手の駒は隠されているため、占有状態の最終判定はサーバーが行う。
+  const ownPieceTiles = game.board.tiles.filter(
+    (tile) => tile.piece && (mySide === "Attacker"
+      ? ["Distributed", "Anonymous", "Attack", "DDoS", "Trojan"].includes(tile.piece)
+      : ["Vpn", "FW", "DDoSScrubbing", "Secure", "AntiVirus", "Backup"].includes(tile.piece)),
+  );
+  const placementCandidates = generateAllCoords().filter((coord) => {
+    const tile = game.board.tiles.find((entry) => sameCoord(entry.coord, coord));
+    if (!tile || tile.piece || tile.is_core || tile.immobile_turns > 0) return false;
+
+    if (game.phase === "AttackerStart") {
+      return mySide === "Attacker" && isOuterRing(coord);
+    }
+    if (game.phase === "BackupPlacement") {
+      return mySide === "Defender" && !isOuterRing(coord);
+    }
+    if (game.phase !== "Planning" || !selectedPiece || game.my_placements_left <= 0) {
+      return false;
+    }
+    return ownPieceTiles.some((pieceTile) => {
+      const dq = Math.abs(pieceTile.coord.q - coord.q);
+      const dr = Math.abs(pieceTile.coord.r - coord.r);
+      return (dq + dr + Math.abs(pieceTile.coord.q + pieceTile.coord.r - coord.q - coord.r)) / 2 === 1;
+    });
+  });
+
   return (
     <main
       style={{
@@ -172,6 +200,7 @@ export default function HexGameScreen({
           <HexBoard
             board={game.board}
             selectedCoord={selectedCoord}
+            highlightedCoords={placementCandidates}
             myFlags={game.my_flags}
             markers={markers}
             scanRecords={game.my_scan_records}
