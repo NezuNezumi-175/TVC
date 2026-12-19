@@ -16,8 +16,10 @@ export type PieceKind =
 export type Phase =
   | "AttackerStart"
   | "BackupPlacement"
-  | "InitialScan"
-  | "Planning"
+  | "Scan"
+  | "Placement"
+  | "Flagging"
+  | "Attack"
   | "Finished";
 
 export interface Coord {
@@ -48,6 +50,11 @@ export interface ScanRecord {
   result: ScanResult;
 }
 
+export interface AttackEvent {
+  side: Side;
+  coord: Coord;
+}
+
 export interface GameView {
   board: BoardView;
   phase: Phase;
@@ -57,6 +64,7 @@ export interface GameView {
   my_flags: Coord[];
   my_scans_remaining: number;
   my_scan_records: ScanRecord[];
+  attack_events: AttackEvent[];
   my_attack_count: number;
   my_kinds_placed_total: Partial<Record<PieceKind, number>>;
   my_next_available_turn: Partial<Record<PieceKind, number>>;

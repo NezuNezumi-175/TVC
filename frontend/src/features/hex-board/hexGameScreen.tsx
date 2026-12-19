@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  coordKey,
   sameCoord,
   type ClientMessage,
   type Coord,
@@ -33,10 +32,13 @@ const PIECE_OPTIONS: Record<Side, { kind: PieceKind; label: string }[]> = {
 const PHASE_LABEL: Record<GameView["phase"], string> = {
   AttackerStart: "攻撃側：最初の分散駒を外周に配置",
   BackupPlacement: "防衛側：バックアップ駒を外周以外に3個配置",
-  InitialScan: "初期探知（最大3回）",
-  Planning: "行動決定",
+  Scan: "探知フェーズ",
+  Placement: "駒フェーズ",
+  Flagging: "フラッグフェーズ",
+  Attack: "攻撃フェーズ",
   Finished: "ゲーム終了",
 };
+const TURN_PHASES: GameView["phase"][] = ["Scan", "Placement", "Flagging", "Attack"];
 
 interface HexGameScreenProps {
   roomId: string;
@@ -56,8 +58,20 @@ export default function HexGameScreen({
   const [selectedPiece, setSelectedPiece] = useState<PieceKind | null>(null);
   const [selectedCoord, setSelectedCoord] = useState<Coord | null>(null);
   const [markers, setMarkers] = useState<Coord[]>([]);
+  const [markerMode, setMarkerMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [turnToast, setTurnToast] = useState("");
+  const previousTurn = useRef(game.turn);
+
+  useEffect(() => {
+    if (previousTurn.current !== game.turn) {
+      previousTurn.current = game.turn;
+      setTurnToast(`${game.turn}ターン目`);
+      const timer = window.setTimeout(() => setTurnToast(""), 1000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [game.turn]);
 
   const runAction = async (message: ClientMessage) => {
     try {
@@ -82,7 +96,12 @@ export default function HexGameScreen({
 
   const handleTileLeftClick = (coord: Coord, tile: TileView) => {
     setSelectedCoord(coord);
-    if (busy || game.waiting_for_opponent) return;
+    if (busy) return;
+    if (markerMode) {
+      toggleMarker(coord);
+      return;
+    }
+    if (game.waiting_for_opponent) return;
 
     if (game.phase === "AttackerStart" && mySide === "Attacker") {
       void runAction({ type: "start_attacker", coord });
@@ -94,19 +113,19 @@ export default function HexGameScreen({
       return;
     }
 
-    if (game.phase === "InitialScan") {
+    if (game.phase === "Scan") {
       if (game.my_scans_remaining > 0) {
         void runAction({ type: "scan", coord });
       }
       return;
     }
 
-    if (game.phase === "Planning") {
+    if (game.phase === "Placement") {
       if (tile.can_cancel) {
         void runAction({ type: "cancel_place", coord });
         return;
       }
-      // 駒を選んでいる間は左クリックで配置、選んでいないときはマーカー切り替え
+      // 駒を選んでいる間は左クリックで配置する。
       if (selectedPiece) {
         void runAction({ type: "place", kind: selectedPiece, coord });
       } else if (tile.piece === null) {
@@ -117,7 +136,7 @@ export default function HexGameScreen({
 
   const handleTileRightClick = (coord: Coord) => {
     if (busy || game.waiting_for_opponent) return;
-    if (game.phase === "Planning") {
+    if (game.phase === "Flagging") {
       void runAction({ type: "toggle_flag", coord });
     }
   };
@@ -127,7 +146,7 @@ export default function HexGameScreen({
     : null;
 
   const canTransform =
-    game.phase === "Planning" &&
+    game.phase === "Placement" &&
     mySide === "Attacker" &&
     selectedTile?.piece === "Anonymous" &&
     !game.waiting_for_opponent;
@@ -158,7 +177,7 @@ export default function HexGameScreen({
     if (game.phase === "BackupPlacement") {
       return mySide === "Defender" && !isOuterRing(coord);
     }
-    if (game.phase !== "Planning" || !selectedPiece || game.my_placements_left <= 0) {
+    if (game.phase !== "Placement" || !selectedPiece || game.my_placements_left <= 0) {
       return false;
     }
     const placementDistance = selectedPiece === "Trojan" ? 2 : 1;
@@ -195,6 +214,11 @@ export default function HexGameScreen({
         color: "#f8fafc",
       }}
     >
+      {turnToast && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 20, display: "grid", placeItems: "center", background: "#020617aa", pointerEvents: "none" }}>
+          <strong style={{ padding: "18px 28px", borderRadius: "14px", background: "#1e293b", color: "#f8fafc", fontSize: "32px", boxShadow: "0 8px 32px #0008" }}>{turnToast}</strong>
+        </div>
+      )}
       <div
         style={{
           maxWidth: "1100px",
@@ -206,17 +230,32 @@ export default function HexGameScreen({
         }}
       >
         <section>
-          <div style={{ marginBottom: "12px" }}>
+          <div style={{ marginBottom: "12px", display: "flex", alignItems: "center", gap: "14px" }}>
+            <strong style={{ padding: "8px 12px", borderRadius: "8px", background: "#334155", whiteSpace: "nowrap" }}>
+              {game.turn}ターン目
+            </strong>
+            <div>
             <h2 style={{ margin: 0, fontSize: "20px" }}>
               ROOM {roomId} / {mySide === "Attacker" ? "攻撃側" : "防衛側"}
             </h2>
             <p style={{ margin: "4px 0 0", color: "#94a3b8" }}>
               {PHASE_LABEL[game.phase]}
             </p>
+            <div aria-label="ターン進行" style={{ display: "flex", gap: "5px", marginTop: "8px", flexWrap: "wrap" }}>
+              {TURN_PHASES.map((phase, index) => (
+                <span key={phase} style={{ padding: "4px 7px", borderRadius: "5px", fontSize: "11px", background: game.phase === phase ? "#0e7490" : "#1e293b", color: game.phase === phase ? "#ecfeff" : "#94a3b8", border: `1px solid ${game.phase === phase ? "#67e8f9" : "#334155"}` }}>
+                  {index + 1}. {PHASE_LABEL[phase]}
+                </span>
+              ))}
+            </div>
+            </div>
           </div>
 
           <HexBoard
             board={game.board}
+            coreHits={game.core_hits}
+            currentTurn={game.turn}
+            attackEvents={game.phase === "Attack" ? game.attack_events : []}
             selectedCoord={selectedCoord}
             highlightedCoords={placementCandidates}
             synergyCoords={activeSynergyCoords}
@@ -239,10 +278,6 @@ export default function HexGameScreen({
           }}
         >
           <div>
-            <strong>ターン:</strong> {game.turn} / 15
-            <br />
-            <strong>核サーバー攻撃回数:</strong> {game.core_hits} / 3
-            <br />
             <strong>自分の攻撃回数:</strong> {game.my_attack_count}
             <br />
             <strong>残り配置数:</strong> {game.my_placements_left}
@@ -265,6 +300,15 @@ export default function HexGameScreen({
             )}
           </div>
 
+          <button
+            type="button"
+            aria-pressed={markerMode}
+            onClick={() => setMarkerMode((enabled) => !enabled)}
+            style={{ padding: "8px", background: markerMode ? "#65a30d" : "#334155", color: "#fff", border: "1px solid #84cc16", borderRadius: "4px", cursor: "pointer" }}
+          >
+            {markerMode ? "● マーカーモード中（クリックで記録）" : "● マーカーを使う"}
+          </button>
+
           {selectedPiece === "Trojan" && (
             <p style={{ color: "#fca5a5", margin: 0, fontSize: "12px" }}>
               赤く光るマスは、自分の駒から2マス先のトロイの木馬配置候補です。
@@ -282,7 +326,10 @@ export default function HexGameScreen({
             </p>
           )}
 
-          {game.phase === "Planning" && (
+          {game.phase === "Scan" && <p style={{ color: "#cbd5e1", margin: 0 }}>1ターンに最大3回探知できます（残り {game.my_scans_remaining} 回）。</p>}
+          {game.phase === "Flagging" && <p style={{ color: "#cbd5e1", margin: 0 }}>攻撃先にしたいタイルを右クリックしてフラッグを立てます。</p>}
+          {game.phase === "Attack" && <p style={{ color: "#fca5a5", margin: 0 }}>攻撃結果は盤面に反映済みです。核サーバーの色は残り耐久を示します。</p>}
+          {game.phase === "Placement" && (
             <div
               style={{ display: "flex", flexDirection: "column", gap: "8px" }}
             >
@@ -303,7 +350,7 @@ export default function HexGameScreen({
                     cursor: "pointer",
                   }}
                 >
-                  マーカー
+                  選択解除
                 </button>
                 {PIECE_OPTIONS[mySide].map((option) => (
                   <button
@@ -359,13 +406,13 @@ export default function HexGameScreen({
                     cursor: "pointer",
                   }}
                 >
-                  匿名駒を分散駒に変化
+                  スパイウェアをワームに変化
                 </button>
               )}
             </div>
           )}
 
-          {(game.phase === "InitialScan" || game.phase === "Planning") && (
+          {game.phase !== "Finished" && (
             <button
               type="button"
               disabled={busy || game.waiting_for_opponent}
@@ -380,9 +427,9 @@ export default function HexGameScreen({
                 cursor: "pointer",
               }}
             >
-              {game.phase === "InitialScan"
-                ? "初期探知を終える"
-                : "行動を確定する"}
+              {game.phase === "Scan" ? "探知を終えて駒フェーズへ" :
+                game.phase === "Placement" ? "駒フェーズを終えてフラッグへ" :
+                  game.phase === "Flagging" ? "フラッグを確定して攻撃" : "攻撃結果を確認して次のターンへ"}
             </button>
           )}
 
@@ -392,35 +439,6 @@ export default function HexGameScreen({
             </p>
           )}
 
-          <div style={{ borderTop: "1px solid #334155", paddingTop: "8px" }}>
-            <strong style={{ fontSize: "14px" }}>探知履歴</strong>
-            {game.my_scan_records.length === 0 ? (
-              <p
-                style={{
-                  color: "#94a3b8",
-                  fontSize: "13px",
-                  margin: "4px 0 0",
-                }}
-              >
-                まだありません
-              </p>
-            ) : (
-              <ul
-                style={{
-                  margin: "4px 0 0",
-                  paddingLeft: "18px",
-                  fontSize: "13px",
-                }}
-              >
-                {game.my_scan_records.map((rec, i) => (
-                  <li key={`${rec.turn}-${coordKey(rec.result.center)}-${i}`}>
-                    T{rec.turn} ({rec.result.center.q}, {rec.result.center.r}) →{" "}
-                    {rec.result.count}個
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
         </aside>
       </div>
     </main>

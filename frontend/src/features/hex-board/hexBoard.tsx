@@ -3,6 +3,7 @@ import {
   coordKey,
   sameCoord,
   type BoardView,
+  type AttackEvent,
   type Coord,
   type PieceKind,
   type ScanRecord,
@@ -17,22 +18,25 @@ import {
 
 const HEX_RADIUS = 30;
 
-const PIECE_LABEL: Record<PieceKind, { short: string; fill: string }> = {
-  Distributed: { short: "分", fill: "#f97316" },
-  Anonymous: { short: "匿", fill: "#a855f7" },
-  Attack: { short: "攻", fill: "#ef4444" },
-  DDoS: { short: "D", fill: "#dc2626" },
-  Trojan: { short: "T", fill: "#b91c1c" },
-  Vpn: { short: "VPN", fill: "#0ea5e9" },
-  FW: { short: "FW", fill: "#64748b" },
-  DDoSScrubbing: { short: "DS", fill: "#14b8a6" },
-  Secure: { short: "探", fill: "#06b6d4" },
-  AntiVirus: { short: "防", fill: "#10b981" },
-  Backup: { short: "BK", fill: "#eab308" },
+const PIECE_LABEL: Record<PieceKind, { short: string; name: string; fill: string }> = {
+  Distributed: { short: "ワーム", name: "ワーム", fill: "#f97316" },
+  Anonymous: { short: "スパイ", name: "スパイウェア", fill: "#a855f7" },
+  Attack: { short: "ランサム", name: "ランサムウェア", fill: "#ef4444" },
+  DDoS: { short: "DDoS", name: "DDoS", fill: "#dc2626" },
+  Trojan: { short: "トロイ", name: "トロイの木馬", fill: "#b91c1c" },
+  Vpn: { short: "EDR", name: "EDR", fill: "#0ea5e9" },
+  FW: { short: "FW", name: "FW", fill: "#64748b" },
+  DDoSScrubbing: { short: "清掃", name: "DDoSスクラビング", fill: "#14b8a6" },
+  Secure: { short: "解析", name: "通信解析", fill: "#06b6d4" },
+  AntiVirus: { short: "逆探", name: "逆探知", fill: "#10b981" },
+  Backup: { short: "予備", name: "バックアップ駒", fill: "#eab308" },
 };
 
 export interface HexBoardProps {
   board?: BoardView | null;
+  coreHits?: number;
+  currentTurn?: number;
+  attackEvents?: AttackEvent[];
   selectedCoord?: Coord | null;
   highlightedCoords?: Coord[];
   synergyCoords?: Coord[];
@@ -45,6 +49,9 @@ export interface HexBoardProps {
 
 export default function HexBoard({
   board,
+  coreHits = 0,
+  currentTurn = 0,
+  attackEvents = [],
   selectedCoord = null,
   highlightedCoords = [],
   synergyCoords = [],
@@ -68,6 +75,7 @@ export default function HexBoard({
 
   const latestScanByCoord = new Map<string, ScanRecord>();
   for (const record of scanRecords) {
+    if (record.turn !== currentTurn) continue;
     latestScanByCoord.set(coordKey(record.result.center), record);
   }
 
@@ -110,10 +118,12 @@ export default function HexBoard({
           const scanRecord = latestScanByCoord.get(key);
 
           let fillColor = "#1e293b";
-          if (tile.immobile_turns > 0) {
+          if (tile.is_core) {
+            fillColor = coreHits >= 2 ? "#b91c1c" : coreHits === 1 ? "#ca8a04" : "#15803d";
+          } else if (tile.immobile_turns > 0) {
             fillColor = "#475569";
-          } else if (tile.is_core) {
-            fillColor = "#7f1d1d";
+          } else if (tile.barrier > 0) {
+            fillColor = ["#1e293b", "#164e63", "#0e7490", "#0891b2", "#22d3ee"][Math.min(tile.barrier, 4)];
           }
 
           let strokeColor = "#64748b";
@@ -128,8 +138,8 @@ export default function HexBoard({
             strokeColor = "#f87171";
             strokeWidth = 2.5;
           } else if (tile.is_core) {
-            strokeColor = "#f87171";
-            strokeWidth = 2.2;
+            strokeColor = coreHits >= 2 ? "#fecaca" : coreHits === 1 ? "#fde68a" : "#86efac";
+            strokeWidth = 2.6;
           }
 
           const pieceInfo = tile.piece ? PIECE_LABEL[tile.piece] : null;
@@ -179,6 +189,7 @@ export default function HexBoard({
               {/* 自分の駒表示 */}
               {pieceInfo && (
                 <g transform={`translate(${center.x}, ${center.y})`}>
+                  <title>{pieceInfo.name}</title>
                   <circle
                     r={13}
                     fill={pieceInfo.fill}
@@ -188,11 +199,20 @@ export default function HexBoard({
                   <text
                     y={4}
                     textAnchor="middle"
-                    fontSize={pieceInfo.short.length > 1 ? "8.5" : "11"}
+                    fontSize={pieceInfo.short.length > 2 ? "7" : pieceInfo.short.length > 1 ? "9" : "11"}
                     fontWeight="bold"
                     fill="#ffffff"
                   >
                     {pieceInfo.short}
+                  </text>
+                </g>
+              )}
+
+              {scanRecord && (
+                <g transform={`translate(${center.x}, ${center.y})`} pointerEvents="none">
+                  <circle r={17} fill="#082f49" fillOpacity={0.94} stroke="#7dd3fc" strokeWidth={2} />
+                  <text y={7} textAnchor="middle" fontSize="22" fontWeight="900" fill="#f0f9ff">
+                    {scanRecord.result.count}
                   </text>
                 </g>
               )}
@@ -227,27 +247,6 @@ export default function HexBoard({
                 </g>
               )}
 
-              {/* 探知結果の数字（右上） */}
-              {scanRecord && (
-                <g transform={`translate(${center.x + 13}, ${center.y - 13})`}>
-                  <circle
-                    r={8}
-                    fill="#0f172a"
-                    stroke="#38bdf8"
-                    strokeWidth={1.2}
-                  />
-                  <text
-                    y={3}
-                    textAnchor="middle"
-                    fontSize="9"
-                    fontWeight="bold"
-                    fill="#7dd3fc"
-                  >
-                    {scanRecord.result.count}
-                  </text>
-                </g>
-              )}
-
               {/* フラッグ（左上・赤系） */}
               {hasFlag && (
                 <text
@@ -273,6 +272,26 @@ export default function HexBoard({
                   ●
                 </text>
               )}
+            </g>
+          );
+        })}
+        {attackEvents.map((event, index) => {
+          const center = axialToPixel(event.coord, HEX_RADIUS);
+          const color = event.side === "Attacker" ? "#ef4444" : "#3b82f6";
+          const startAt = `${index * 90}ms`;
+          return (
+            <g key={`${event.side}-${coordKey(event.coord)}-${index}`} pointerEvents="none">
+              <circle cx={center.x} cy={center.y - 170} r={7} fill={color} stroke="#fff" strokeWidth={1.5}>
+                <animate attributeName="cy" from={center.y - 170} to={center.y} begin={startAt} dur="560ms" fill="freeze" />
+                <animate attributeName="r" from="7" to="2" begin={startAt} dur="560ms" fill="freeze" />
+              </circle>
+              <circle cx={center.x} cy={center.y} r={3} fill="none" stroke={color} strokeWidth={4} opacity={0}>
+                <animate attributeName="r" from="3" to="31" begin={`${index * 90 + 520}ms`} dur="420ms" fill="freeze" />
+                <animate attributeName="opacity" from="0.95" to="0" begin={`${index * 90 + 520}ms`} dur="420ms" fill="freeze" />
+              </circle>
+              <circle cx={center.x} cy={center.y} r={12} fill={color} opacity={0}>
+                <animate attributeName="opacity" values="0;0.55;0" begin={`${index * 90 + 520}ms`} dur="300ms" fill="freeze" />
+              </circle>
             </g>
           );
         })}

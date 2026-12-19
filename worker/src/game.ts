@@ -1,5 +1,5 @@
 import { PIECES, isPieceKind, sideOf } from "./pieces";
-const GAME_VERSION = 3;
+const GAME_VERSION = 4;
 import type { PieceKind, PlacementRange, Side } from "./pieces";
 export type { PieceKind, Side };
 export type Coord = { q: number; r: number };
@@ -15,6 +15,7 @@ type Tile = {
 type Board = { tiles: Tile[] };
 type ScanResult = { center: Coord; count: number };
 type ScanRecord = { turn: number; result: ScanResult };
+type AttackEvent = { side: Side; coord: Coord };
 export type Game = {
   version: number;
   placed_kinds_this_turn: Partial<Record<PieceKind, number>>;
@@ -29,8 +30,10 @@ export type Game = {
   phase:
     | "AttackerStart"
     | "BackupPlacement"
-    | "InitialScan"
-    | "Planning"
+    | "Scan"
+    | "Placement"
+    | "Flagging"
+    | "Attack"
     | "Finished";
   turn: number;
   core_hits: number;
@@ -38,6 +41,7 @@ export type Game = {
   confirmed: { attacker: boolean; defender: boolean };
   placed_this_turn: { attacker: number; defender: number };
   scan_records: { attacker: ScanRecord[]; defender: ScanRecord[] };
+  attack_events: AttackEvent[];
 };
 
 const dirs = [
@@ -159,6 +163,7 @@ export function newGame(): Game {
     confirmed: { attacker: false, defender: false },
     placed_this_turn: { attacker: 0, defender: 0 },
     scan_records: { attacker: [], defender: [] },
+    attack_events: [],
   };
 }
 
@@ -242,7 +247,7 @@ function scan(g: Game, who: Side, c: Coord): ScanResult {
   return { center: c, count };
 }
 export function gameView(g: Game, side: Side) {
-  const viewBoard = g.phase === "Planning" ? boardForSide(g, side) : g.board;
+  const viewBoard = g.phase === "Placement" ? boardForSide(g, side) : g.board;
   return {
     board: {
       tiles: viewBoard.tiles.map((t) => ({
@@ -252,7 +257,7 @@ export function gameView(g: Game, side: Side) {
         piece: t.piece && sideOf(t.piece) === side ? t.piece : null,
         barrier: side === "Defender" ? t.barrier : 0,
         can_cancel:
-          g.phase === "Planning" &&
+          g.phase === "Placement" &&
           !g.confirmed[side.toLowerCase() as "attacker" | "defender"] &&
           t.piece !== null &&
           sideOf(t.piece) === side &&
@@ -268,6 +273,7 @@ export function gameView(g: Game, side: Side) {
       g.scan_budget[side.toLowerCase() as "attacker" | "defender"],
     my_scan_records:
       g.scan_records[side.toLowerCase() as "attacker" | "defender"],
+    attack_events: g.attack_events,
     my_attack_count: attackCount(g, side, viewBoard),
     my_kinds_placed_this_turn: Object.fromEntries(
       Object.entries(g.placed_kinds_this_turn).filter(
@@ -358,6 +364,7 @@ function endTurn(g: Game) {
       if (flags.length)
         hits.push({ side, c: flags[randomIndex(flags.length)] });
     }
+  g.attack_events = hits.map((hit) => ({ side: hit.side, coord: hit.c }));
   const coreOpen = !g.board.tiles.some((t) => t.piece === "Backup"),
     destroy = new Set<string>();
   for (const h of hits) {
@@ -400,9 +407,7 @@ function endTurn(g: Game) {
     g.winner = "Defender";
     g.phase = "Finished";
   } else {
-    g.turn++;
-    g.placed_this_turn = { attacker: 0, defender: 0 };
-    g.placed_kinds_this_turn = {};
+    g.phase = "Attack";
   }
   refreshPlayerBoards(g);
 }
@@ -438,16 +443,16 @@ export function applyGameMessage(
       );
       place(g, c, "Backup");
       if (g.board.tiles.filter((t) => t.piece === "Backup").length >= 3)
-        g.phase = "InitialScan";
+        g.phase = "Scan";
       break;
     case "scan":
-      active("InitialScan");
+      active("Scan");
       ensure(g.scan_budget[me] > 0, "探知の回数を使い切りました");
-      g.scan_records[me].push({ turn: 0, result: scan(g, side, c) });
+      g.scan_records[me].push({ turn: g.turn, result: scan(g, side, c) });
       g.scan_budget[me]--;
       break;
     case "place": {
-      active("Planning");
+      active("Placement");
       const kind = message.kind as PieceKind;
       ensure(isPieceKind(kind), "駒の種類が正しくありません");
       const spec = PIECES[kind];
@@ -486,7 +491,7 @@ export function applyGameMessage(
       break;
     }
     case "transform":
-      active("Planning");
+      active("Placement");
       ensure(side === "Attacker", "匿名駒を持っているのは攻撃側だけです");
       {
         const t = tileOfBoard(boardForSide(g, side), c);
@@ -497,7 +502,7 @@ export function applyGameMessage(
       }
       break;
     case "cancel_place": {
-      active("Planning");
+      active("Placement");
       const playerBoard = boardForSide(g, side);
       const playerTile = tileOfBoard(playerBoard, c);
       const worldTile = tileOf(g, c);
@@ -527,7 +532,7 @@ export function applyGameMessage(
       break;
     }
     case "toggle_flag":
-      active("Planning");
+      active("Flagging");
       ensure(dist(c) <= 5, "そのタイルは盤面にありません");
       {
         const flags = g.flags[me],
@@ -538,18 +543,31 @@ export function applyGameMessage(
       break;
     case "confirm":
       ensure(
-        g.phase === "InitialScan" || g.phase === "Planning",
+        ["Scan", "Placement", "Flagging", "Attack"].includes(g.phase),
         "今は確定する場面ではありません",
       );
       ensure(!g.confirmed[me], "すでに確定しています");
       g.confirmed[me] = true;
       if (g.confirmed.attacker && g.confirmed.defender) {
         g.confirmed = { attacker: false, defender: false };
-        if (g.phase === "InitialScan") {
-          g.phase = "Planning";
+        if (g.phase === "Scan") {
+          g.phase = "Placement";
+          refreshPlayerBoards(g);
+        } else if (g.phase === "Placement") {
+          mergePlayerBoards(g);
+          g.phase = "Flagging";
+          refreshPlayerBoards(g);
+        } else if (g.phase === "Flagging") {
+          endTurn(g);
+        } else {
+          g.turn++;
+          g.placed_this_turn = { attacker: 0, defender: 0 };
+          g.placed_kinds_this_turn = {};
+          g.scan_budget = { attacker: 3, defender: 3 };
+          g.attack_events = [];
+          g.phase = "Scan";
           refreshPlayerBoards(g);
         }
-        else endTurn(g);
       }
       break;
     default:
@@ -564,8 +582,19 @@ export function parseGame(raw: unknown): Game {
     g && Array.isArray(g.board?.tiles) && g.board.tiles.length === 91,
     "保存されたゲーム状態が不正です",
   );
+  // 旧ターン構成の保存状態を、新しいフェーズ進行へ引き継ぐ。
+  if (g.version === 3) {
+    const oldPhase = (g as { phase: string }).phase;
+    if (oldPhase === "InitialScan") {
+      g.phase = "Scan";
+      g.scan_budget = { attacker: 3, defender: 3 };
+    }
+    if (oldPhase === "Planning") g.phase = "Flagging";
+    g.version = GAME_VERSION;
+  }
   ensure(g.version === GAME_VERSION, "保存されたゲーム状態が不正です");
   g.placed_kinds_total ??= {};
+  g.attack_events ??= [];
   if (
     !g.player_boards ||
     !Array.isArray(g.player_boards.attacker?.tiles) ||
@@ -576,8 +605,10 @@ export function parseGame(raw: unknown): Game {
     [
       "AttackerStart",
       "BackupPlacement",
-      "InitialScan",
-      "Planning",
+      "Scan",
+      "Placement",
+      "Flagging",
+      "Attack",
       "Finished",
     ].includes(g.phase),
     "保存されたゲーム状態が不正です",
