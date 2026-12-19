@@ -2,12 +2,16 @@ import { DurableObject } from "cloudflare:workers"
 import { createCompanyState, type CompanyState, type CorporateLog } from "../../shared/company-state"
 import type { GameEvent } from "../../shared/company-events"
 import { applyBoardSimulation } from "./simulation"
+import { attachCompanySystems } from "./systems"
+import { handleBusiness, syncGameEventBusiness } from "./business"
 
 interface CompanyObjectEnv {
   COMPANIES: DurableObjectNamespace<CompanyObject>
 }
 
 interface CompanyEnv extends CompanyObjectEnv {
+  ASSETS: Fetcher
+  DB: D1Database
   INTERNAL_TOKEN: string
   MONITORING_INTERNAL_TOKEN: string
   MONITORING: Fetcher
@@ -16,6 +20,15 @@ interface CompanyEnv extends CompanyObjectEnv {
 export default {
   async fetch(request: Request, env: CompanyEnv): Promise<Response> {
     const url = new URL(request.url)
+    if (/^\/rooms\/[A-Z0-9]{6}\/virtual_company(?:\/.*)?$/i.test(url.pathname)) {
+      const assetPath = url.pathname.replace(/^\/rooms\/[A-Z0-9]{6}\/virtual_company(?=\/|$)/i, "") || "/"
+      return env.ASSETS.fetch(new Request(new URL(assetPath, url.origin), request))
+    }
+    const businessMatch = url.pathname.match(/^\/internal\/rooms\/([A-Z0-9]{6})\/admin(?:\/.*)?$/i)
+    if (businessMatch) {
+      if (!env.INTERNAL_TOKEN || request.headers.get("X-Company-Internal-Token") !== env.INTERNAL_TOKEN) return Response.json({ error: "Unauthorized" }, { status: 401 })
+      return handleBusiness(request, env.DB, businessMatch[1].toUpperCase())
+    }
     const match = url.pathname.match(/^\/internal\/rooms\/([A-Z0-9]{6})(?:\/(logs|incidents))?$/i)
     if (!match || request.method !== "GET") return Response.json({ error: "Not found" }, { status: 404 })
     if (!env.INTERNAL_TOKEN || request.headers.get("X-Company-Internal-Token") !== env.INTERNAL_TOKEN) {
@@ -61,6 +74,7 @@ export default {
           body: JSON.stringify({ event, state }),
         })
         if (!monitoringResponse.ok) throw new Error(`Monitoring event rejected: ${monitoringResponse.status}`)
+        await syncGameEventBusiness(env.DB, event.roomId, event, state.services.map(({ id, status }) => ({ id, status })))
         message.ack()
       } catch (error) {
         console.error("company.event.processing_failed", { eventId: event.eventId, roomId: event.roomId, error })
@@ -102,12 +116,20 @@ export class CompanyObject extends DurableObject<CompanyObjectEnv> {
     if (!state) {
       const roomId = url.searchParams.get("roomId")
       if (!roomId) return Response.json({ error: "roomId is required" }, { status: 400 })
-      state = createCompanyState(roomId)
+      state = attachCompanySystems(createCompanyState(roomId))
     } else {
       state.lastSimulation ??= null
       state.incidents ??= []
       state.logs ??= []
       state.processedEventIds ??= []
+      state.services ??= []
+      const defaults = createCompanyState(state.roomId)
+      state.nodes = defaults.nodes.map((node) => {
+        const saved = state!.nodes.find((item) => item.id === node.id)
+        return saved ? { ...node, ...saved, zone: saved.zone ?? node.zone, importance: saved.importance ?? node.importance } : node
+      })
+      state.connections = defaults.connections.map((connection) => state!.connections.find((item) => item.id === connection.id) ?? connection)
+      if (state.services.length === 0) attachCompanySystems(state)
     }
     if (request.method === "GET" && url.pathname === "/snapshot") {
       await this.ctx.storage.put("company", state)
@@ -124,7 +146,7 @@ export class CompanyObject extends DurableObject<CompanyObjectEnv> {
     if (event.type === "MATCH_STARTED") {
       const previousSequence = state.lastSequence
       const processedEventIds = state.processedEventIds
-      state = createCompanyState(event.roomId, event.timestamp)
+      state = attachCompanySystems(createCompanyState(event.roomId, event.timestamp))
       state.lastSequence = previousSequence
       state.processedEventIds = processedEventIds
       state.matchId = event.matchId

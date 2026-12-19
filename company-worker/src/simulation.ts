@@ -12,11 +12,17 @@ type Rule = { pressure: (n: Record<CompanyPieceKind, number>, hits: number, turn
 // Each coefficient is a simulation point, not a real request or server measurement.
 const RULES: Record<string, Rule> = {
   internet: { pressure: (n) => 8 + n.DDoS * 16 + n.Distributed * 3 + n.Trojan * 2, mitigation: () => 0 },
+  dns: { pressure: (n) => 6 + n.DDoS * 8 + n.Distributed * 3, mitigation: (n) => n.FW * 2 + n.Secure * 2 },
   waf: { pressure: (n) => 8 + n.DDoS * 18 + n.Distributed * 4 + n.Anonymous * 3, mitigation: (n) => n.FW * 6 + n.DDoSScrubbing * 20 },
   web: { pressure: (n) => 12 + n.Distributed * 5 + n.Anonymous * 3 + n.Trojan * 6 + n.Attack * 3 + n.DDoS * 2, mitigation: (n) => n.FW * 3 + n.Vpn * 2 + n.DDoSScrubbing * 5 },
   api: { pressure: (n) => 10 + n.Distributed * 4 + n.Trojan * 5 + n.Attack * 6 + n.DDoS * 2, mitigation: (n) => n.FW * 3 + n.Secure * 4 + n.AntiVirus * 3 },
   auth: { pressure: (n) => 8 + n.Anonymous * 12 + n.Trojan * 5 + n.Attack * 2, mitigation: (n) => n.Vpn * 3 + n.Secure * 8 + n.AntiVirus * 8 },
   application: { pressure: (n) => 10 + n.Distributed * 3 + n.Trojan * 6 + n.Attack * 8 + n.Anonymous * 2, mitigation: (n) => n.FW * 2 + n.AntiVirus * 4 },
+  erp: { pressure: (n, hits) => 8 + n.Attack * 8 + n.Trojan * 5 + hits * 8, mitigation: (n) => n.Secure * 4 + n.AntiVirus * 4 + n.FW * 2 },
+  hrm: { pressure: (n) => 6 + n.Anonymous * 4 + n.Attack * 3 + n.Trojan * 3, mitigation: (n) => n.Secure * 5 + n.AntiVirus * 3 },
+  crm: { pressure: (n) => 8 + n.Distributed * 3 + n.Anonymous * 4 + n.Attack * 5, mitigation: (n) => n.FW * 2 + n.Secure * 3 + n.AntiVirus * 2 },
+  dev: { pressure: (n) => 8 + n.Attack * 5 + n.Trojan * 7 + n.Distributed * 2, mitigation: (n) => n.Vpn * 3 + n.Secure * 4 + n.AntiVirus * 4 },
+  file: { pressure: (n, hits) => 8 + n.Attack * 5 + n.Trojan * 6 + hits * 4, mitigation: (n, _hits, _turn, backups) => n.Vpn * 2 + n.Secure * 3 + n.AntiVirus * 4 + backups * 2 },
   database: { pressure: (n, hits) => 8 + n.Attack * 12 + n.Trojan * 7 + n.DDoS * 3 + hits * 22, mitigation: (n, _hits, _turn, backups) => n.AntiVirus * 4 + backups * 7 + n.Secure * 3 },
   backup: { pressure: (_n, _hits, _turn, backups) => 15 + Math.max(0, 3 - backups) * 16, mitigation: (_n, _hits, _turn, backups) => backups * 12 },
   monitoring: { pressure: (n, _hits, turn) => 10 + n.Secure * 5 + n.AntiVirus * 4 + n.FW * 2 + Math.min(15, turn), mitigation: () => 0 },
@@ -77,6 +83,11 @@ export function applyBoardSimulation(state: CompanyState, event: GameEvent): Com
       : source.status === "degraded" || target.status === "degraded" ? "degraded" : "active"
     connection.simulatedTraffic = Math.round(Math.max(source.simulatedLoad, target.simulatedLoad) * 10)
     connection.simulatedLatency = 8 + Math.ceil(connection.simulatedTraffic / 25)
+  }
+
+  for (const service of state.services ?? []) {
+    const node = state.nodes.find((item) => item.id === service.nodeId)
+    if (node) service.status = node.status === "offline" ? "OFFLINE" : node.status === "degraded" ? "DEGRADED" : "ONLINE"
   }
 
   const trace: CompanySimulationTrace = {

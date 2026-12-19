@@ -111,7 +111,10 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type" } })
     try {
       if (url.pathname === "/" && request.method === "GET") return new Response("Cracker vs Company Server is Running!")
-      const match = url.pathname.match(/^\/api\/rooms(?:\/([A-Z0-9]{6})(?:\/(join|ready|start|rematch|leave|game|ws|game\/action|company|company\/logs|company\/incidents))?)?$/i)
+      if (/^\/rooms\/[A-Z0-9]{6}\/virtual_company(?:\/.*)?$/i.test(url.pathname)) {
+        return env.COMPANY.fetch(new Request(`https://company.internal${url.pathname}${url.search}`, request))
+      }
+      const match = url.pathname.match(/^\/api\/rooms(?:\/([A-Z0-9]{6})(?:\/(join|ready|start|rematch|leave|game|ws|game\/action|company|company\/logs|company\/incidents|company\/admin(?:\/[a-z-]+(?:\/[A-Za-z0-9_-]+)?(?:\/[a-z-]+)?)?))?)?$/i)
       if (!match) return url.pathname.startsWith("/api/") ? json({ error: "Not found" }, 404) : env.ASSETS.fetch(request)
       const [, rawId, action] = match
       const id = rawId?.toUpperCase()
@@ -195,6 +198,19 @@ export class RoomObject extends DurableObject<Env> {
         const suffix = operation === "company" ? "" : operation.slice("company".length)
         return this.env.COMPANY.fetch(`https://company.internal/internal/rooms/${roomId}${suffix}?${filters.toString()}`, {
           headers: { "X-Company-Internal-Token": this.env.COMPANY_INTERNAL_TOKEN },
+        })
+      }
+      if (operation.startsWith("company/admin")) {
+        let body: Record<string, unknown> = {}
+        if (request.method !== "GET") body = await request.json<Record<string, unknown>>()
+        const token = request.method === "GET" ? url.searchParams.get("token") : String(body.player_token ?? "")
+        if (token !== room.host_token && token !== room.guest_token) throw new HttpError(401, "Invalid player token")
+        delete body.player_token
+        const filters = new URLSearchParams(url.searchParams); filters.delete("token")
+        const suffix = operation.slice("company/admin".length)
+        return this.env.COMPANY.fetch(`https://company.internal/internal/rooms/${roomId}/admin${suffix}${filters.size ? `?${filters}` : ""}`, {
+          method: request.method, headers: { "Content-Type": "application/json", "X-Company-Internal-Token": this.env.COMPANY_INTERNAL_TOKEN },
+          body: request.method === "GET" || request.method === "DELETE" ? undefined : JSON.stringify(body),
         })
       }
       let publishMatchStarted = false

@@ -20,12 +20,16 @@ CloudflareアカウントやPostgreSQL接続は不要です。Wranglerがロー�
 ```powershell
 npm ci
 npm --prefix frontend ci
+npm --prefix company-frontend ci
 npm run db:local
 npm run db:company-local
-npm run dev:worker
 ```
 
-ブラウザーで <http://127.0.0.1:8787> を開きます。`dev:worker` はフロントエンドをビルドしてからWorkerを起動します。終了するときはターミナルで `Ctrl+C` を押します。
+```powershell
+npm run dev:workers
+```
+
+このコマンドが両フロントエンドをビルドし、Game・Company・Monitoring WorkerとGame Frontend・Company FrontendのViteサーバーをまとめて起動します。Game画面は <http://localhost:5173>、Company画面はRoom画面から開くか <http://127.0.0.1:5174/rooms/ROOM_ID/virtual_company/home> を開きます。終了するときはターミナルで `Ctrl+C` を押すと全プロセスを終了します。
 
 ### 2人で試す
 
@@ -34,30 +38,24 @@ npm run dev:worker
 同じネットワークの別PCから参加する場合は、ホストPCで次を実行します。
 
 ```powershell
-npm run dev:worker -- --ip 0.0.0.0
+npm run dev:workers -- --ip 0.0.0.0
 ```
 
 ホストPCで `ipconfig` を実行してIPv4アドレスを確認し、他のメンバーは `http://<ホストPCのIPv4アドレス>:8787` を開きます。必要に応じてホストPCのファイアウォールでポート8787へのローカルネットワーク接続を許可してください。各メンバーがそれぞれ自分のPCで起動した場合、ローカルDBは別々なので同じ部屋には接続できません。
 
 ### フロントエンドを編集しながら試す
 
-画面の変更をすぐ反映したい場合は、2つのターミナルを使います。最初にWorker用の静的ファイルを作り、Workerを起動します。
+画面の変更をすぐ反映したい場合も、同じコマンドですべて起動できます。
 
 ```powershell
 npm run db:local
 npm run db:company-local
-npm run dev:worker
+npm run dev:workers
 ```
 
-別のターミナルでViteを起動します。
+Game Frontendは<http://localhost:5173>、Company Frontendは<http://127.0.0.1:5174/rooms/ROOM_ID/virtual_company/home>で開きます。Company FrontendのAPIはGame Workerへ接続します。Workerやゲーム処理の変更はWranglerが再読み込みします。
 
-```powershell
-npm run dev:frontend
-```
-
-<http://127.0.0.1:5173> を開きます。Viteは画面をホットリロードし、APIとWebSocketはWorker（ポート8787）へ接続します。Workerやゲーム処理の変更はWranglerが再読み込みします。
-
-3 Workerで同じ `.wrangler/state/` を使うように設定しています。ローカルD1とDurable Objectsのデータはこのフォルダーに保存され、Git管理外です。ローカルデータを初期化する場合は、サーバーを停止してから `.wrangler/state/` を削除し、`npm run db:local` と `npm run db:company-local` を再実行します。
+3つのTypeScript Workerは同じ `.wrangler/state/` を使います。ローカルD1とDurable Objectsのデータはこのフォルダーに保存され、Git管理外です。ローカルデータを初期化する場合は、サーバーを停止してから `.wrangler/state/` を削除し、`npm run db:local` と `npm run db:company-local` を再実行します。
 
 ## Cloudflareへデプロイする場合
 
@@ -68,6 +66,7 @@ Cloudflareアカウントが必要なのは、D1の作成、リモートmigratio
 ```powershell
 npm ci
 npm --prefix frontend ci
+npm --prefix company-frontend ci
 npx wrangler login
 npx wrangler d1 create cracker-vs-company --config game-worker/wrangler.toml
 ```
@@ -95,8 +94,12 @@ npm run migrate:postgres
 ## よく使うコマンド
 
 ```powershell
-npm run dev:worker       # Workerとビルド済み画面を起動（8787）
-npm run dev:frontend     # Vite画面を起動（5173、Worker APIは8787）
+npm run dev:workers
+npm run dev:workers     # 全Workerと2つのFrontendを起動
+npm run dev:worker:group # TypeScript Workerのみを起動（手動構成用）
+npm run dev:company      # Game/Company/Monitoring Workerを起動
+npm run dev:frontend          # Game Frontend（5173、Worker APIは8787）
+npm run dev:company-frontend  # Company Frontend（5174）
 npm run db:local         # ローカルD1にmigrationを適用
 npm run check            # フロントエンドビルドとWorker型チェック
 npm run deploy           # ビルドしてCloudflareへデプロイ
@@ -104,13 +107,13 @@ npm run deploy           # ビルドしてCloudflareへデプロイ
 
 ## Worker構成
 
-各Workerは独立したディレクトリとWrangler設定を持ちます。共通イベント型と企業状態の契約だけを `shared/` に置いています。
+各Workerは独立したディレクトリと設定を持ちます。画面はReact、ゲームとCompany/Monitoringの処理はTypeScript、業務データはD1/SQLで実装します。共通イベント型と企業状態の契約だけを `shared/` に置いています。
 
 - `game-worker/`: 既存ゲームAPI、Room DO、Queue producer
 - `company-worker/`: 仮想企業の状態、Company DO、Queue consumer
 - `monitoring-worker/`: 監視API、ログ・インシデント保存、Analytics Engine、R2アーカイブ
 
-Worker間の経路は Game → Queue → Company → Service Binding → Monitoring です。ブラウザーからはGame Workerだけを呼び、Room参加トークンとWorker間の秘密値を順に確認します。
+Worker間の経路は Game → Queue → Company → Monitoring です。ゲーム画面の「企業インフラ」は盤面状態の影響を可視化し続けます。社内管理画面は別アプリとして `/rooms/<ROOM_ID>/virtual_company/home` から開き、Company Workerの静的Assetsで配信します。管理APIはGame Workerで参加トークンを確認してCompany Workerへ渡します。
 
 ## 仮想企業シミュレーション（段階実装）
 
@@ -135,6 +138,16 @@ Monitoring Worker専用D1にイベント履歴と最新スナップショット�
 Monitoring Worker専用D1にRoom別の架空社員、アカウント、顧客、注文、文書、サービス、ノード、接続、インシデントを保存します。ゲームD1とは別のデータベースを使い、すべての業務テーブルは `room_id` をキーに含めます。
 
 盤面集計からノードへの係数と状態遷移は [`company-worker/SIMULATION_RULES.md`](company-worker/SIMULATION_RULES.md) に記載しています。対戦中の「盤面から企業状態への変換」欄で、最新イベントの駒数、各ノードの圧力、防御効果、計算後の負荷を確認できます。
+
+### 第6段階：社内マスターとシステム台帳
+
+Northstar Solutionsの7部署・架空社員24名・社内システム12件をRoom別Monitoring D1へ登録します。ネットワークはゾーンと重要度を持つ15ノードで構成し、各システムの状態は盤面シミュレーションの担当ノードに連動します。システムの定義コードは `company-worker/src/systems/` 内で業務領域ごとに分けています。部署別の利用権限、サンプル契約・案件、アクセス方針、監視ルールも初期データとして登録します。
+
+新しいmigrationをローカルD1へ適用するには、Workerを止めて `npm run db:company-local` を実行してから起動し直してください。既存のローカルデータは削除しません。
+
+### 第7段階：Room別の社内管理UI
+
+Company WorkerにはRoom別の会社マスター、部署、社員、顧客、契約、請求、IT資産、サービス、インシデント、監査ログを管理するAPIと画面があります。ゲームRoomのプレイヤートークンで認可し、すべての業務レコードをRoom IDで分離します。
 
 ### ローカル起動
 
@@ -165,11 +178,11 @@ npm run db:company-local
 npm run dev:worker
 ```
 
-Wranglerは3つのWorkerをローカルで起動し、Service BindingとQueueを接続します。Company WorkerとMonitoring Workerの内部APIは、それぞれ隣のWorkerだけが知るトークンを確認します。
+`npm run dev:worker` は3つのTypeScript Workerを起動します。`Ctrl+C` でWorker群をまとめて終了できます。
 
 ### Cloudflareへデプロイ
 
-Queue、DLQ、R2 bucket、専用D1を一度作成し、`monitoring-worker/wrangler.toml` の `database_id` をD1作成結果に置き換えてからmigrationを適用します。監視、企業、ゲームの順にデプロイします。各隣接Workerに同じ長いランダム値を秘密情報として登録します。
+Queue、DLQ、R2 bucket、専用D1を一度作成し、`monitoring-worker/wrangler.toml` と `company-worker/wrangler.toml` の `database_id` を同じD1作成結果に置き換えてからmigrationを適用します。監視、Company、Gameの順にデプロイします。各隣接Workerに同じ長いランダム値を秘密情報として登録します。
 
 ```powershell
 npm run queue:create
@@ -190,7 +203,8 @@ npm run deploy
 
 ## 主なファイル
 
-- `frontend/`: React画面とAPI/WebSocketクライアント
+- `frontend/` (`game_frontend`): 対戦画面と盤面から企業状態への影響の可視化
+- `company-frontend/` (`company_frontend`): Room別の会社業務を管理するReactアプリ
 - `game-worker/src/index.ts`: Game Worker API、Game Room DO
 - `game-worker/src/game.ts`: ゲーム状態とルール
 - `company-worker/src/index.ts`: Company Worker、Company DO、Queue consumer

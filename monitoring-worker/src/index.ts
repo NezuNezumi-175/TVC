@@ -1,5 +1,6 @@
 import type { GameEvent } from "../../shared/company-events"
 import type { CompanyState } from "../../shared/company-state"
+import type { CompanyService } from "../../shared/company-state"
 
 interface Env {
   DB: D1Database
@@ -37,7 +38,7 @@ async function receiveEvent(request: Request, env: Env, roomId: string): Promise
     return Response.json({ error: "Company state does not include this event" }, { status: 409 })
   }
   try {
-    if (event.type === "MATCH_STARTED") await seedCompanyData(env.DB, roomId)
+    if (event.type === "MATCH_STARTED") await seedCompanyData(env.DB, roomId, state.services ?? [])
     const log = state.logs.find((entry) => entry.eventId === event.eventId)
     const processingDuration = Date.now() - started
     await env.DB.prepare("INSERT OR IGNORE INTO company_event_history (room_id, event_id, match_id, sequence, event_type, log_level, log_message, occurred_at, processing_duration_ms, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -64,16 +65,21 @@ async function receiveEvent(request: Request, env: Env, roomId: string): Promise
 
 async function getSummary(env: Env, roomId: string): Promise<Response> {
   const started = Date.now()
-  const [users, orders, documents, history] = await Promise.all([
+  const [users, orders, documents, history, departments, systems, projects, profile] = await Promise.all([
     env.DB.prepare("SELECT COUNT(*) AS count FROM company_users WHERE room_id = ?").bind(roomId).first<{ count: number }>(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM company_orders WHERE room_id = ?").bind(roomId).first<{ count: number }>(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM company_documents WHERE room_id = ?").bind(roomId).first<{ count: number }>(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM company_event_history WHERE room_id = ?").bind(roomId).first<{ count: number }>(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM company_departments WHERE room_id = ?").bind(roomId).first<{ count: number }>(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM company_services WHERE room_id = ?").bind(roomId).first<{ count: number }>(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM company_projects WHERE room_id = ?").bind(roomId).first<{ count: number }>(),
+    env.DB.prepare("SELECT company_name, industry, employee_count, offices_json FROM company_profile WHERE room_id = ?").bind(roomId).first<{ company_name: string; industry: string; employee_count: number; offices_json: string }>(),
   ])
   const responseTimeMs = Date.now() - started
   writeMetric(env.METRICS, { blobs: [roomId, "monitoring_summary", "runtime"], doubles: [responseTimeMs, 1], indexes: [roomId] })
   return Response.json({
-    database: { users: users?.count ?? 0, orders: orders?.count ?? 0, documents: documents?.count ?? 0, eventHistory: history?.count ?? 0 },
+    profile: profile ? { name: profile.company_name, industry: profile.industry, employeeCount: profile.employee_count, offices: JSON.parse(profile.offices_json) as string[] } : null,
+    database: { users: users?.count ?? 0, orders: orders?.count ?? 0, documents: documents?.count ?? 0, eventHistory: history?.count ?? 0, departments: departments?.count ?? 0, systems: systems?.count ?? 0, projects: projects?.count ?? 0 },
     runtime: { responseTimeMs, dataOrigin: "runtime" },
   })
 }
@@ -108,27 +114,98 @@ async function getIncidents(env: Env, url: URL, roomId: string): Promise<Respons
   return Response.json({ incidents: rows.results })
 }
 
-async function seedCompanyData(db: D1Database, roomId: string) {
-  await db.batch([
-    db.prepare("INSERT OR IGNORE INTO company_departments (room_id, department_id, name) VALUES (?, ?, ?)").bind(roomId, "engineering", "開発部"),
-    db.prepare("INSERT OR IGNORE INTO company_departments (room_id, department_id, name) VALUES (?, ?, ?)").bind(roomId, "operations", "運用部"),
-    db.prepare("INSERT OR IGNORE INTO company_users (room_id, user_id, display_name, department_id, role) VALUES (?, ?, ?, ?, ?)").bind(roomId, "user-001", "佐藤 美香（架空）", "engineering", "developer"),
-    db.prepare("INSERT OR IGNORE INTO company_users (room_id, user_id, display_name, department_id, role) VALUES (?, ?, ?, ?, ?)").bind(roomId, "user-002", "高橋 蓮（架空）", "operations", "operator"),
-    db.prepare("INSERT OR IGNORE INTO company_accounts (room_id, account_id, user_id, username, status) VALUES (?, ?, ?, ?, ?)").bind(roomId, "account-001", "user-001", "mika.sato", "active"),
-    db.prepare("INSERT OR IGNORE INTO company_accounts (room_id, account_id, user_id, username, status) VALUES (?, ?, ?, ?, ?)").bind(roomId, "account-002", "user-002", "ren.takahashi", "active"),
-    db.prepare("INSERT OR IGNORE INTO company_customers (room_id, customer_id, display_name, tier) VALUES (?, ?, ?, ?)").bind(roomId, "customer-001", "サンプル顧客 A（架空）", "standard"),
+async function seedCompanyData(db: D1Database, roomId: string, systems: CompanyService[]) {
+  const departments = [
+    ["management", "経営企画部", "HIGH", "経営計画と全社方針"], ["hr-general", "人事・総務部", "MEDIUM", "採用・人事・勤怠・社内文書"],
+    ["finance", "経理部", "HIGH", "会計・請求・予算"],
+    ["development", "開発部", "HIGH", "製品開発とソフトウェア運用"], ["sales", "営業部", "MEDIUM", "顧客開拓と契約管理"],
+    ["support", "カスタマーサポート部", "HIGH", "顧客問い合わせとサポート"], ["it-security", "IT・セキュリティ部", "CRITICAL", "社内IT基盤とセキュリティ"],
+  ] as const
+  const people = [
+    ["佐藤 美香", "management"], ["高橋 蓮", "management"], ["田中 葵", "hr-general"], ["伊藤 悠真", "hr-general"],
+    ["渡辺 結衣", "hr-general"], ["山本 颯太", "hr-general"], ["中村 凛", "finance"], ["小林 大和", "finance"],
+    ["加藤 陽菜", "development"], ["吉田 湊", "development"], ["山田 彩花", "development"], ["佐々木 樹", "development"],
+    ["山口 莉子", "sales"], ["松本 颯", "sales"], ["井上 結菜", "sales"], ["木村 陸", "sales"],
+    ["林 心春", "support"], ["清水 大翔", "support"], ["斎藤 芽依", "support"], ["阿部 悠", "support"],
+    ["森 七海", "it-security"], ["池田 蒼", "it-security"], ["橋本 花", "it-security"], ["山崎 蓮", "it-security"],
+  ] as const
+  const profile = db.prepare("INSERT INTO company_profile (room_id, company_name, industry, employee_count, offices_json) VALUES (?, ?, ?, ?, ?) ON CONFLICT(room_id) DO UPDATE SET company_name=excluded.company_name, industry=excluded.industry, employee_count=excluded.employee_count, offices_json=excluded.offices_json")
+    .bind(roomId, "Northstar Solutions株式会社（架空）", "IT・ソフトウェア", 250, JSON.stringify(["東京本社", "大阪支社"]))
+  const initializedPasswords = await db.prepare("SELECT COUNT(*) AS count FROM company_accounts WHERE room_id=? AND password_hash IS NOT NULL AND password_hash<>''").bind(roomId).first<{ count: number }>()
+  const demoPasswordHashes = (initializedPasswords?.count ?? 0) < people.length ? await Promise.all(people.map((_, index) => {
+    const number = String(index + 1).padStart(3, "0")
+    return hashPassword(`Northstar-${number}!`)
+  })) : people.map(() => "")
+  const statements = [profile,
+    ...departments.map(([id, name, importance, description]) => db.prepare("INSERT INTO company_departments (room_id, department_id, name, importance, description) VALUES (?, ?, ?, ?, ?) ON CONFLICT(room_id, department_id) DO UPDATE SET name=excluded.name, importance=excluded.importance, description=excluded.description").bind(roomId, id, name, importance, description)),
+    ...systems.map((system) => db.prepare("INSERT INTO company_services (room_id, service_id, name, node_id, status, service_code, purpose, owner_department_id, importance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_id, service_id) DO UPDATE SET name=excluded.name, node_id=excluded.node_id, service_code=excluded.service_code, purpose=excluded.purpose, owner_department_id=excluded.owner_department_id, importance=excluded.importance").bind(roomId, system.id, system.name, system.nodeId, system.status.toLowerCase(), system.code, system.purpose, system.ownerDepartmentId, system.importance)),
+    ...people.flatMap(([name, department], index) => {
+      const number = String(index + 1).padStart(3, "0")
+      const userId = `user-${number}`
+      const username = `employee${number}`
+      const privileged = department === "it-security" || department === "management"
+      const office = index % 4 === 0 ? "大阪支社" : "東京本社"
+      return [
+        db.prepare("INSERT INTO company_users (room_id, user_id, display_name, department_id, role, office) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(room_id, user_id) DO UPDATE SET display_name=excluded.display_name, department_id=excluded.department_id, role=excluded.role, office=excluded.office").bind(roomId, userId, `${name}（架空）`, department, department === "it-security" ? "security_operator" : department === "development" ? "developer" : "employee", office),
+        db.prepare("INSERT INTO company_accounts (room_id, account_id, user_id, username, status, access_level, mfa_enabled, last_login_at, password_hash, mfa_demo_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_id, account_id) DO UPDATE SET user_id=excluded.user_id, username=excluded.username, status=excluded.status, access_level=excluded.access_level, mfa_enabled=excluded.mfa_enabled, last_login_at=excluded.last_login_at, password_hash=CASE WHEN company_accounts.password_hash IS NULL OR company_accounts.password_hash='' THEN excluded.password_hash ELSE company_accounts.password_hash END, mfa_demo_code=excluded.mfa_demo_code").bind(roomId, `account-${number}`, userId, username, "active", privileged ? "ADMIN" : "USER", privileged ? 1 : 0, Date.now() - (index % 9) * 24 * 60 * 60 * 1000, demoPasswordHashes[index], privileged ? "246810" : null),
+      ]
+    }),
+    db.prepare("DELETE FROM company_departments WHERE room_id = ? AND department_id IN ('engineering', 'operations')").bind(roomId),
+    db.prepare("DELETE FROM company_services WHERE room_id = ? AND service_id IN ('service-web', 'service-api', 'service-db')").bind(roomId),
+    ...people.flatMap(([, department], index) => {
+      const number = String(index + 1).padStart(3, "0")
+      const allowed = department === "management" ? ["erp", "crm", "hrm"]
+        : department === "hr-general" ? ["hrm", "file-server"]
+          : department === "finance" ? ["erp", "accounting"]
+            : department === "development" ? ["dev-portal", "repository", "file-server"]
+              : department === "sales" ? ["crm", "customer-portal"]
+                : department === "support" ? ["crm", "customer-portal", "support-desk"]
+                  : ["identity", "backup-system", "monitoring-system", "file-server"]
+      return allowed.map((serviceId) => db.prepare("INSERT OR IGNORE INTO company_employee_system_access (room_id, user_id, service_id, access_level) VALUES (?, ?, ?, ?)").bind(roomId, `user-${number}`, serviceId, department === "it-security" ? "ADMIN" : "USER"))
+    }),
+    ...[
+      ["customer-001", "青空商事（架空）", "standard"], ["customer-002", "東都サービス（架空）", "premium"], ["customer-003", "みらい工業（架空）", "standard"],
+    ].map(([id, name, tier]) => db.prepare("INSERT OR IGNORE INTO company_customers (room_id, customer_id, display_name, tier) VALUES (?, ?, ?, ?)").bind(roomId, id, name, tier)),
     db.prepare("INSERT OR IGNORE INTO company_orders (room_id, order_id, customer_id, status, total_cents) VALUES (?, ?, ?, ?, ?)").bind(roomId, "order-001", "customer-001", "processing", 12800),
-    db.prepare("INSERT OR IGNORE INTO company_documents (room_id, document_id, title, owner_user_id, classification) VALUES (?, ?, ?, ?, ?)").bind(roomId, "document-001", "サンプル運用手順書", "user-002", "internal"),
-    db.prepare("INSERT OR IGNORE INTO company_services (room_id, service_id, name, node_id, status) VALUES (?, ?, ?, ?, ?)").bind(roomId, "service-web", "Corporate Web", "web", "online"),
-    db.prepare("INSERT OR IGNORE INTO company_services (room_id, service_id, name, node_id, status) VALUES (?, ?, ?, ?, ?)").bind(roomId, "service-api", "Corporate API", "api", "online"),
-    db.prepare("INSERT OR IGNORE INTO company_services (room_id, service_id, name, node_id, status) VALUES (?, ?, ?, ?, ?)").bind(roomId, "service-db", "Company Database", "database", "online"),
-  ])
+    db.prepare("INSERT OR IGNORE INTO company_documents (room_id, document_id, title, owner_user_id, classification) VALUES (?, ?, ?, ?, ?)").bind(roomId, "document-001", "サンプル運用手順書（架空）", "user-002", "internal"),
+    ...[
+      ["contract-001", "customer-001", "保守サービス契約", "active"], ["contract-002", "customer-002", "システム導入契約", "active"],
+    ].map(([id, customer, title, status]) => db.prepare("INSERT OR IGNORE INTO company_contracts (room_id, contract_id, customer_id, title, status) VALUES (?, ?, ?, ?, ?)").bind(roomId, id, customer, title, status)),
+    ...[
+      ["ticket-001", "customer-001", "ログイン後に画面が更新されない", "操作問い合わせ", "open", "medium"],
+      ["ticket-002", "customer-002", "月次レポートの出力依頼", "帳票", "investigating", "low"],
+      ["ticket-003", "customer-003", "データ連携の遅延", "障害", "open", "high"],
+    ].map(([id, customer, title, category, status, priority]) => db.prepare("INSERT OR IGNORE INTO company_support_tickets (room_id, ticket_id, customer_id, title, category, status, priority, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(roomId, id, customer, title, category, status, priority, Date.now() - (Number(id.slice(-3)) * 60 * 60 * 1000))),
+    ...[
+      ["project-001", "顧客ポータル改善", "development", "active", "internal"], ["project-002", "社内認証基盤更新", "it-security", "planned", "confidential"], ["project-003", "サポート業務効率化", "support", "active", "internal"],
+    ].map(([id, name, owner, status, classification]) => db.prepare("INSERT OR IGNORE INTO company_projects (room_id, project_id, name, owner_department_id, status, classification) VALUES (?, ?, ?, ?, ?, ?)").bind(roomId, id, name, owner, status, classification)),
+    ...[
+      ["policy-mfa-admin", "管理権限のMFA", "accounts", "管理者アカウントはMFAを必須とする"],
+      ["policy-least-privilege", "最小権限", "accounts", "業務に必要なシステムのみ利用を許可する"],
+      ["policy-backup-access", "バックアップ分離", "backup", "バックアップ操作はIT・セキュリティ部に限定する"],
+    ].map(([id, name, scope, text]) => db.prepare("INSERT OR IGNORE INTO company_access_policies (room_id, policy_id, name, scope, rule_text) VALUES (?, ?, ?, ?, ?)").bind(roomId, id, name, scope, text)),
+    ...[
+      ["rule-critical", "重要システム停止監視", "database", "status = offline", "CRITICAL"],
+      ["rule-high-load", "高負荷監視", "api", "simulated_load >= 75", "HIGH"],
+      ["rule-backup", "バックアップ残数監視", "backup", "backup_count = 0", "HIGH"],
+    ].map(([id, name, target, condition, severity]) => db.prepare("INSERT OR IGNORE INTO company_monitoring_rules (room_id, rule_id, name, target_id, condition_text, severity) VALUES (?, ?, ?, ?, ?, ?)").bind(roomId, id, name, target, condition, severity)),
+  ]
+  for (let offset = 0; offset < statements.length; offset += 50) await db.batch(statements.slice(offset, offset + 50))
+}
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"])
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 120_000 }, key, 256)
+  const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+  return `pbkdf2_sha256$120000$${base64url(salt)}$${base64url(new Uint8Array(bits))}`
 }
 
 async function persistCompanyState(db: D1Database, state: CompanyState) {
   const statements = [
-    ...state.nodes.map((node) => db.prepare("INSERT INTO company_network_nodes (room_id, node_id, node_type, status, health_score, simulated_load, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_id, node_id) DO UPDATE SET status=excluded.status, health_score=excluded.health_score, simulated_load=excluded.simulated_load, updated_at=excluded.updated_at")
-      .bind(state.roomId, node.id, node.type, node.status, node.healthScore, node.simulatedLoad, node.lastUpdated)),
+    ...state.nodes.map((node) => db.prepare("INSERT INTO company_network_nodes (room_id, node_id, node_type, status, health_score, simulated_load, updated_at, zone, importance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_id, node_id) DO UPDATE SET status=excluded.status, health_score=excluded.health_score, simulated_load=excluded.simulated_load, updated_at=excluded.updated_at, zone=excluded.zone, importance=excluded.importance")
+      .bind(state.roomId, node.id, node.type, node.status, node.healthScore, node.simulatedLoad, node.lastUpdated, node.zone, node.importance)),
+    ...(state.services ?? []).map((service) => db.prepare("UPDATE company_services SET status = ? WHERE room_id = ? AND service_id = ?").bind(service.status.toLowerCase(), state.roomId, service.id)),
     ...state.connections.map((connection) => db.prepare("INSERT INTO company_connections (room_id, connection_id, source_node_id, target_node_id, status, simulated_latency, simulated_traffic) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_id, connection_id) DO UPDATE SET status=excluded.status, simulated_latency=excluded.simulated_latency, simulated_traffic=excluded.simulated_traffic")
       .bind(state.roomId, connection.id, connection.sourceNodeId, connection.targetNodeId, connection.status, connection.simulatedLatency, connection.simulatedTraffic)),
     ...state.incidents.map((incident) => db.prepare("INSERT INTO company_incidents (room_id, incident_id, match_id, node_id, severity, status, title, created_at, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_id, incident_id) DO UPDATE SET status=excluded.status, resolved_at=excluded.resolved_at")

@@ -7,6 +7,8 @@ const statusText = { online: "稼働中", degraded: "性能低下", offline: "�
 
 export default function CompanyDashboard() {
   const { roomId = "" } = useParams();
+  const isLocalDevelopmentHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  const companyFrontendBase = import.meta.env.DEV || isLocalDevelopmentHost ? "http://127.0.0.1:5174" : "";
   const [snapshot, setSnapshot] = useState<CompanySnapshot | null>(null);
   const [logs, setLogs] = useState<CompanyLog[]>([]);
   const [logLevel, setLogLevel] = useState("");
@@ -35,7 +37,7 @@ export default function CompanyDashboard() {
   return <main className="company-dashboard">
     <header className="company-header">
       <div><p className="company-eyebrow">CRACKER VS COMPANY / ROOM {roomId}</p><h1>企業インフラ監視</h1></div>
-      <Link to={`/room/${encodeURIComponent(roomId)}`}>ゲームに戻る</Link>
+      <div className="company-header-actions"><Link to={`/room/${encodeURIComponent(roomId)}`}>ゲームに戻る</Link><a target="_blank" rel="noreferrer" href={`${companyFrontendBase}/rooms/${encodeURIComponent(roomId)}/virtual_company/home#player_token=${encodeURIComponent(loadPlayerToken(roomId) ?? "")}`}>社内管理システムを開く ↗</a></div>
     </header>
     <p className="company-data-note">ネットワーク負荷と稼働率はゲーム内のシミュレーション値です。API応答時間とD1レコード数は実際に測定・取得した値です。</p>
     {error && <p className="company-error" role="alert">{error}</p>}
