@@ -105,7 +105,7 @@ export default function TutorialAttackerPiecesPage() {
 
   const nextStep = () => {
     if (stepIndex >= STEPS.length - 1) {
-      navigate('/tutorial/cracker/flagging', { state: { attackerCoord, backups, placedPieces } })
+      navigate('/tutorial/flag-practice?side=cracker', { state: routeState })
       return
     }
     setStepIndex((current) => current + 1)

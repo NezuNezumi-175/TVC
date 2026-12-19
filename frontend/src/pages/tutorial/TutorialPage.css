@@ -136,6 +136,28 @@
 .tutorial-attack-value { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 12px; border: 1px solid rgb(248 113 113 / 38%); border-radius: 4px; background: rgb(127 29 29 / 18%); color: #fecaca; font-size: 13px; }
 .tutorial-attack-value b { font-size: 21px; }
 
+.tutorial-company-piece-card .tutorial-side-label-company { color: #8fe0bc; }
+.tutorial-practice-content { max-width: 1240px; }
+.tutorial-practice-status { display: flex; flex-wrap: wrap; gap: 12px; margin: -14px 0 24px; }
+.tutorial-practice-status span { padding: 9px 13px; border: 1px solid rgb(255 255 255 / 14%); border-radius: 4px; color: #c5ced5; background: rgb(255 255 255 / 4%); font-size: 13px; }
+.tutorial-practice-status b { margin-left: 7px; color: #f1d798; }
+.tutorial-practice-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .8fr); align-items: start; gap: 24px; }
+.tutorial-practice-board { min-width: 0; padding: 12px; border: 1px solid rgb(255 255 255 / 12%); border-radius: 6px; background: rgb(5 12 18 / 38%); }
+.tutorial-practice-board > p { margin: 8px 4px 2px; color: #aebac4; font-size: 12px; line-height: 1.7; }
+.tutorial-practice-card { padding: 22px; }
+.tutorial-practice-card h2 { margin-bottom: 16px; }
+.tutorial-practice-pieces { display: flex; flex-wrap: wrap; gap: 8px; }
+.tutorial-practice-pieces button { padding: 8px 10px; border: 1px solid #64748b; border-radius: 4px; color: #dbe4eb; background: #253242; cursor: pointer; }
+.tutorial-practice-pieces button:hover,
+.tutorial-practice-pieces button.is-selected { border-color: #facc15; color: #fff3b0; background: rgb(250 204 21 / 13%); }
+.tutorial-practice-card .tutorial-practice-message { padding: 10px 12px; border-left: 2px solid #e2b95f; background: rgb(226 185 95 / 8%); color: #f1d798; font-size: 13px; }
+.tutorial-flag-count-note { margin: 16px 0; padding: 13px 14px; border: 1px solid rgb(226 185 95 / 34%); border-radius: 4px; background: rgb(226 185 95 / 7%); }
+.tutorial-flag-count-note strong { color: #f1d798; font-size: 14px; }
+.tutorial-flag-count-note p { margin: 8px 0 0; color: #c5ced5; font-size: 13px; line-height: 1.75; }
+.tutorial-practice-complete { max-width: 720px; margin-top: 26px; padding: 24px; border: 1px solid rgb(134 239 172 / 32%); border-radius: 5px; background: rgb(134 239 172 / 6%); }
+.tutorial-practice-complete h2 { margin: 0 0 14px; color: #a7f3d0; }
+.tutorial-practice-complete p { color: #c5ced5; line-height: 1.8; }
+
 @media (max-width: 650px) {
   .tutorial-header { min-height: 64px; padding-inline: 16px; }
   .tutorial-chapter { font-size: 9px; }
@@ -147,7 +169,15 @@
   .tutorial-note { padding: 15px; }
   .tutorial-placement-layout { grid-template-columns: 1fr; gap: 14px; }
   .tutorial-piece-layout { grid-template-columns: 1fr; }
+  .tutorial-practice-layout { grid-template-columns: 1fr; gap: 14px; }
   .tutorial-placement-card { padding: 18px; }
   .tutorial-board-wrap { padding: 4px; }
+  .tutorial-practice-board { padding: 4px; }
   .tutorial-piece-controls span { flex-basis: 100%; margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-outer-tile .tutorial-hex,
+  .tutorial-inner-tile .tutorial-hex,
+  .tutorial-piece-target .tutorial-hex { animation: none; }
 }
