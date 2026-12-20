@@ -8,6 +8,7 @@
     "check:worker": "wrangler types --config game-worker/wrangler.toml && tsc --noEmit -p game-worker/tsconfig.json && tsc --noEmit -p company-worker/tsconfig.json && tsc --noEmit -p monitoring-worker/tsconfig.json",
     "check": "npm run build && npm run check:worker",
     "dev:workers": "npm run build && node scripts/dev-workers.mjs",
+    "predev:workers": "npm run db:company-local",
     "dev:worker": "npm run dev:workers",
     "dev:worker:group": "wrangler dev --config game-worker/wrangler.toml --config company-worker/wrangler.toml --config monitoring-worker/wrangler.toml --persist-to .wrangler/state",
     "dev:company": "wrangler dev --config game-worker/wrangler.toml --config company-worker/wrangler.toml --config monitoring-worker/wrangler.toml --persist-to .wrangler/state",

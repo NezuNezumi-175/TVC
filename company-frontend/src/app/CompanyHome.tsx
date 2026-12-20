@@ -22,7 +22,7 @@ export default function CompanyHome() {
   const [editing, setEditing] = useState<Row | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [company, setCompany] = useState<Row>({ name: "", industry: "", location: "", email: "", founded_on: "", description: "" });
+  const [company, setCompany] = useState<Row>({ name: "NTC西日本", industry: "情報通信・サイバーセキュリティ", location: "西日本", email: "", founded_on: "", description: "TVC（テクノロジーバーチャルカバー）を活用し、社員とともに情報資産を守る企業です。過去の情報漏洩を教訓に、ゼロトラストと最小権限に基づく防御体制の定着を進めています。" });
   const resource = section in resourceDefinitions ? section as BusinessResource : null;
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function CompanyHome() {
 
   return <main className="company-dashboard">
     <header className="company-header">
-      <a className="company-brand" href={`/room/${encodeURIComponent(roomId)}`} aria-label="ゲームに戻る"><span className="brand-mark">N</span><span><b>NORTHSTAR</b><small>BUSINESS PORTAL</small></span></a>
+      <a className="company-brand" href={`/room/${encodeURIComponent(roomId)}`} aria-label="NTC西日本・ゲームに戻る"><span className="brand-mark">N</span><span><b>NTC西日本</b><small>SECURITY WORKSPACE</small></span></a>
       <div className="company-header-actions"><span className="room-chip"><i /> ROOM {roomId}</span><span className="account-chip"><b>{session.user.display_name}</b><small>{session.roleLabel}</small></span><button className="logout-button" onClick={() => void onLogout()}>ログアウト</button><a href={`/room/${encodeURIComponent(roomId)}/company`}>インフラ監視 <span>↗</span></a><a className="back-link" href={`/room/${encodeURIComponent(roomId)}`}>ゲームに戻る</a></div>
     </header>
     <div className="company-admin-layout">
@@ -88,6 +88,6 @@ export default function CompanyHome() {
         {section === "staff" && isOwner && <StaffView roomId={roomId} />}
       </section>
     </div>
-    <footer className="company-footer"><span>NORTHSTAR BUSINESS PORTAL</span><span>Signed in as {session.user.email} · Room {roomId}</span></footer>
+    <footer className="company-footer"><span>NTC西日本 · TVC SECURITY WORKSPACE</span><span>{session.user.display_name} · Room {roomId}</span></footer>
   </main>;
 }
