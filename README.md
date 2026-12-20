@@ -115,6 +115,8 @@ npm run deploy           # ビルドしてCloudflareへデプロイ
 
 Worker間の経路は Game → Queue → Company → Monitoring です。ゲーム画面の「企業インフラ」は盤面状態の影響を可視化し続けます。社内管理画面は別アプリとして `/rooms/<ROOM_ID>/virtual_company/home` から開き、Company Workerの静的Assetsで配信します。管理APIはGame Workerで参加トークンを確認してCompany Workerへ渡します。
 
+Game WorkerとCompany WorkerはSPA fallbackより先に `/rooms/*` をWorkerへ渡します。CompanyポータルURLをGame WorkerからCompany Workerへ中継し、Company Worker側でRoomパスを静的Assetsのパスへ変換するためです。APIパスもWorker先行にし、SPAの `index.html` がAPI応答やポータルHTMLを横取りしないようにします。
+
 ## 仮想企業シミュレーション（段階実装）
 
 ### 第1段階：企業状態の分離
@@ -210,7 +212,7 @@ npx wrangler secret put COMPANY_INTERNAL_TOKEN --config game-worker/wrangler.tom
 
 初期設定キーは本番環境用に生成した長いランダム値を設定し、社内の初期管理者だけに安全な方法で共有してください。Roomごとの初回登録後、そのRoomの初期設定画面は閉じます。管理者は社内ポータルの「アカウント管理」からアカウントを追加・停止できます。
 
-ローカルでログインデモアカウントを表示するには、`company-worker/.dev.vars` に `COMPANY_DEMO_ACCOUNTS=true` を設定します。サンプルアカウントはRoomごとに作成され、ローカル開発専用のフラグが無効な環境ではログインできず、一覧も表示されません。本番環境ではこのフラグを設定しないでください。
+ハッカソンのデモを試しやすくするため、Company Workerではデモアカウントを有効にしています。ログイン画面にアカウント、パスワード、ロールが表示され、選ぶと入力欄へ反映されます。デモアカウントはRoomごとに作成されます。公開デモ用の共通アカウントなので、実在する個人情報や業務データは登録しないでください。無効にする場合は `company-worker/wrangler.toml` の `COMPANY_DEMO_ACCOUNTS` を `false` に変更して再デプロイします。
 
 ## 主なファイル
 
