@@ -267,6 +267,12 @@ export default function RoomPage() {
               コアサーバーへの攻撃<strong>{room.game.core_hits}回</strong>
               </span>
             </div>
+            {room.game.winner === "Attacker" && mySide === "Attacker" && room.game.core_hits >= 3 && <section className="core-exfil-terminal" aria-label="攻撃者端末の架空データ流出ログ">
+              <header><span>ATTACKER WORKSTATION / SIMULATION</span><b>● DATA STREAM</b></header>
+              <h2>コアへのアクセス成立 — サンプル閲覧履歴を転送中</h2>
+              <div className="core-exfil-stream"><p><time>09:41:08</time><code>portal.northstar.example / dashboard</code><b>CAPTURED</b></p><p><time>09:41:09</time><code>hr.northstar.example / training-calendar</code><b>CAPTURED</b></p><p><time>09:41:10</time><code>crm.northstar.example / demo-customer</code><b>CAPTURED</b></p><p><time>09:41:11</time><code>vpn.northstar.example / sign-in</code><b>CAPTURED</b></p></div>
+              <small>画面演出用に生成した架空の閲覧履歴です。実際のブラウザー履歴・個人データは取得していません。</small>
+            </section>}
             <button
               className="start-game-button"
               disabled={loading}

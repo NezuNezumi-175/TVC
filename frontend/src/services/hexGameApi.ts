@@ -14,6 +14,17 @@ export interface CompanyConnection {
   id: string; sourceNodeId: string; targetNodeId: string;
   status: "active" | "degraded" | "blocked"; simulatedLatency: number; simulatedTraffic: number;
 }
+export interface CompanyBoardMap {
+  pieces: Array<{ kind: string; side: "Attacker" | "Defender"; q: number; r: number; placedTurn: number }>;
+  attackerFlags: Array<{ q: number; r: number }>;
+  defenderFlags: Array<{ q: number; r: number }>;
+  attackEvents: Array<{ side: "Attacker" | "Defender"; q: number; r: number; sourcePiece?: string; outcome?: string; targetPiece?: string; destroyedPiece?: string }>;
+}
+export interface CompanySimulation {
+  rulesVersion: number; eventId: string; turn: number; pieceCounts: Record<string, number>;
+  coreHits: number; backupCount: number; nodes: Array<{ nodeId: string; pressure: number; mitigation: number; load: number; status: string }>;
+  boardMap?: CompanyBoardMap;
+}
 export interface CompanySnapshot {
   schemaVersion: 1; roomId: string; matchId: string | null; lastSequence: number;
   nodes: CompanyNode[]; connections: CompanyConnection[];
@@ -21,11 +32,7 @@ export interface CompanySnapshot {
   logs: Array<{ id: string; timestamp: number; level: "INFO" | "WARN" | "ERROR"; source: string; category: string; message: string; eventId: string; dataOrigin: "simulation" }>;
   database: { users: number; orders: number; documents: number; eventHistory: number };
   runtime: { responseTimeMs: number; dataOrigin: "runtime" };
-  lastSimulation: null | {
-    rulesVersion: 1; eventId: string; turn: number; pieceCounts: Record<string, number>;
-    coreHits: number; backupCount: number;
-    nodes: Array<{ nodeId: string; pressure: number; mitigation: number; load: number; status: string }>;
-  };
+  lastSimulation: CompanySimulation | null;
   createdAt: number; updatedAt: number;
 }
 export interface CompanyLog {

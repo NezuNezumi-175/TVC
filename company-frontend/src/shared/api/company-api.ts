@@ -4,6 +4,14 @@ export type CompanyRole = "owner" | "hr" | "finance" | "sales" | "operations" | 
 export type CompanyUser = { id: string; email: string; display_name: string; role: CompanyRole; status?: string };
 export type CompanySession = { user: CompanyUser; roomId: string; permissions: string[]; writePermissions: string[]; roleLabel: string };
 export type DemoAccount = { email: string; name: string; password: string; role: CompanyRole; roleLabel: string };
+export type CompanySimulationImpact = {
+  nodes: Array<{ id: string; name: string; status: "online" | "degraded" | "offline" | "maintenance" | "compromised"; simulatedLoad: number; availability: number }>;
+  incidents: Array<{ id: string; title: string; severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"; nodeId: string; createdAt: number }>;
+  lastSimulation: null | {
+    eventId: string; turn: number; coreHits: number; pieceCounts: Record<string, number>;
+    attackEvents: Array<{ side: "Attacker" | "Defender"; sourcePiece?: string; outcome?: string; targetPiece?: string; destroyedPiece?: string; barrierPiece?: string }>;
+  };
+};
 const apiRoot = "/company-api";
 
 async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -28,6 +36,10 @@ export async function businessApi<T>(roomId: string, resource: string, options: 
     method: options.method ?? "GET",
     body: options.method && options.method !== "GET" ? JSON.stringify(options.body ?? {}) : undefined,
   });
+}
+
+export function loadSimulationImpact(roomId: string) {
+  return businessApi<CompanySimulationImpact>(roomId, "simulation");
 }
 
 export type StaffAccount = { id: string; email: string; display_name: string; role: CompanyRole; status: string; created_at: string };

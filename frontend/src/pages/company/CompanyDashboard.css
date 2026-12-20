@@ -11,6 +11,14 @@
 .company-summary article,.company-node { padding: 16px; border: 1px solid #26364c; border-radius: 10px; background: #111c2d; }
 .company-summary article { display: grid; gap: 8px; color: #aebdd0; }
 .company-summary strong { color: #fff; font-size: 23px; }
+.company-map-intro { margin: -4px 0 12px; color: #aebdd0; font-size: 13px; line-height: 1.65; }
+.monitoring-impact-alerts { max-width: 1200px; display: grid; gap: 9px; margin: 0 auto 18px; }
+.monitoring-impact-alerts article { display: grid; gap: 4px; padding: 13px 16px; border: 1px solid #bc4c5d; border-left: 4px solid #ff6476; border-radius: 8px; background: #311b26; color: #ffd8de; }
+.monitoring-impact-alerts article b { font-size: 13px; }
+.monitoring-impact-alerts article span { color: #e9b8c0; font-size: 12px; line-height: 1.65; }
+.monitoring-impact-alerts article.impact-warning { border-color: #896b38; border-left-color: #edbd61; background: #2a261d; color: #ffe6b0; }
+.monitoring-impact-alerts article.impact-warning span { color: #d8c697; }
+.monitoring-impact-alerts>p { margin: 0; color: #c2b8a7; font-size: 12px; }
 .company-network h2 { margin: 28px 0 14px; }
 .company-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .company-links span { color: #aac3da; padding: 6px 9px; border: 1px solid #253b50; border-radius: 999px; font-size: 12px; }

@@ -14,6 +14,10 @@ export interface GameEvent {
     coreHits?: number
     backupCount?: number
     pieceCounts?: Partial<Record<CompanyPieceKind, number>>
+    boardPieces?: Array<{ kind: CompanyPieceKind; side: "Attacker" | "Defender"; q: number; r: number; placedTurn: number }>
+    attackerFlags?: Array<{ q: number; r: number }>
+    defenderFlags?: Array<{ q: number; r: number }>
+    attackEvents?: Array<{ side: "Attacker" | "Defender"; q: number; r: number; sourcePiece?: CompanyPieceKind; outcome?: string; targetPiece?: CompanyPieceKind; destroyedPiece?: CompanyPieceKind; barrierPiece?: CompanyPieceKind }>
   }
 }
 
