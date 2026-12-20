@@ -11,10 +11,25 @@ import { AuthView } from "../features/auth/AuthView";
 import { StaffView } from "../features/staff/StaffView";
 import "./company-home.css";
 
+function resolveGameOrigin(value: string | null): string {
+  if (!value) return "";
+  try {
+    const requested = new URL(value);
+    const current = new URL(window.location.origin);
+    const isLoopback = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1";
+    const sameHost = requested.hostname === current.hostname;
+    const localHosts = isLoopback(requested.hostname) && isLoopback(current.hostname);
+    if (requested.protocol !== current.protocol || (!sameHost && !localHosts)) return "";
+    return requested.origin;
+  } catch {
+    return "";
+  }
+}
+
 export default function CompanyHome() {
   const { roomId = "" } = useParams();
-  const isLocalDevelopmentHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-  const gameFrontendBase = import.meta.env.DEV || isLocalDevelopmentHost ? "http://127.0.0.1:5173" : "";
+  const gameFrontendBase = resolveGameOrigin(new URLSearchParams(window.location.search).get("gameOrigin"))
+    || resolveGameOrigin(document.referrer);
   const [session, setSession] = useState<CompanySession | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [section, setSection] = useState<AdminSection>("dashboard");

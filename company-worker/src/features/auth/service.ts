@@ -17,7 +17,7 @@ const roleAccess: Record<CompanyRole, { read: string[]; write: string[] }> = {
 const businessSections = ["dashboard", "company", "departments", "employees", "customers", "contracts", "invoices", "assets", "services", "incidents", "audit"];
 export const roleLabels: Record<CompanyRole, string> = { owner: "管理者", hr: "人事", finance: "経理", sales: "営業", operations: "運用", auditor: "監査" };
 const demoAccounts: { email: string; name: string; password: string; role: CompanyRole }[] = [
-  { email: "owner@northstar.demo", name: "賀馬 守（代表取締役）", password: "Northstar-Owner-2026!", role: "owner" },
+  { email: "owner@northstar.demo", name: "賀馬 守（情報システム課長）", password: "Northstar-Owner-2026!", role: "owner" },
   { email: "yamada.hr@northstar.demo", name: "山田 花子", password: "Northstar-HR-2026!", role: "hr" },
   { email: "sato.finance@northstar.demo", name: "佐藤 健", password: "Northstar-Finance-2026!", role: "finance" },
   { email: "suzuki.sales@northstar.demo", name: "鈴木 美咲", password: "Northstar-Sales-2026!", role: "sales" },
