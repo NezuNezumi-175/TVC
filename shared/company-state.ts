@@ -1,3 +1,5 @@
+import type { CompanyPieceKind } from "./company-events"
+
 export type NodeType = "gateway" | "waf" | "web" | "api" | "auth" | "application" | "database" | "backup" | "monitoring" | "security"
 export type NodeStatus = "online" | "degraded" | "offline" | "maintenance" | "compromised"
 export type CompanyImportance = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"
@@ -59,6 +61,12 @@ export interface CompanySimulationTrace {
   pieceCounts: Record<string, number>
   coreHits: number
   backupCount: number
+  boardMap?: {
+    pieces: Array<{ kind: CompanyPieceKind; side: "Attacker" | "Defender"; q: number; r: number; placedTurn: number }>
+    attackerFlags: Array<{ q: number; r: number }>
+    defenderFlags: Array<{ q: number; r: number }>
+    attackEvents: Array<{ side: "Attacker" | "Defender"; q: number; r: number; sourcePiece?: CompanyPieceKind; outcome?: string; targetPiece?: CompanyPieceKind; destroyedPiece?: CompanyPieceKind; barrierPiece?: CompanyPieceKind }>
+  }
   nodes: Array<{ nodeId: string; pressure: number; mitigation: number; load: number; status: NodeStatus }>
 }
 

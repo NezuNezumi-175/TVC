@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getCompanyLogs, getCompanySnapshot, loadPlayerToken, type CompanyLog, type CompanySnapshot } from "../../services/hexGameApi";
+import CompanyNetworkMap from "./CompanyNetworkMap";
 import "./CompanyDashboard.css";
 
 const statusText = { online: "稼働中", degraded: "性能低下", offline: "停止", maintenance: "メンテナンス", compromised: "侵害（シミュレーション）" };
@@ -33,6 +34,10 @@ export default function CompanyDashboard() {
 
   const onlineCount = snapshot?.nodes.filter((node) => node.status === "online").length ?? 0;
   const availability = snapshot?.nodes.length ? Math.round(snapshot.nodes.reduce((sum, node) => sum + node.availability, 0) / snapshot.nodes.length) : 0;
+  const edgeLoad = Math.max(0, ...(snapshot?.nodes.filter((node) => ["internet", "dns", "waf", "web"].includes(node.id)).map((node) => node.simulatedLoad) ?? []));
+  const dataIncident = snapshot?.incidents.find((incident) => incident.status === "OPEN" && ["database", "file", "backup"].includes(incident.nodeId));
+  const dataAttack = Boolean(snapshot?.lastSimulation && snapshot.lastSimulation.coreHits > 0 && Number(snapshot.lastSimulation.pieceCounts.Attack ?? 0) > 0);
+  const affectedCount = snapshot?.nodes.filter((node) => node.status === "degraded" || node.status === "offline").length ?? 0;
 
   return <main className="company-dashboard">
     <header className="company-header">
@@ -43,6 +48,11 @@ export default function CompanyDashboard() {
     {error && <p className="company-error" role="alert">{error}</p>}
     {!snapshot && !error && <p>企業状態を読み込んでいます…</p>}
     {snapshot && <>
+      {(edgeLoad >= 60 || dataIncident || dataAttack || affectedCount > 0) && <section className="monitoring-impact-alerts" aria-live="polite" aria-label="シミュレーション障害">
+        {edgeLoad >= 60 && <article className={edgeLoad >= 75 ? "impact-critical" : "impact-warning"}><b>外部接続の負荷上昇</b><span>DDoS等の通信圧力によりGateway・WAF・Webの負荷が{edgeLoad}%です。社内ポータルや公開サービスの応答遅延が想定されます。</span></article>}
+        {(dataIncident || dataAttack) && <article className="impact-critical"><b>{dataAttack ? "データ領域へのランサムウェア相当の攻撃リスク" : "データ領域で障害を検知"}</b><span>{dataIncident?.title ?? "コア被害とAttack駒を検知しました。DatabaseやFile Serverの利用・復旧状況を確認してください。"}</span></article>}
+        {affectedCount > 0 && <p>{affectedCount}ノードで性能低下または停止を検知しています。詳細は下のネットワークマップとインシデント一覧を確認してください。</p>}
+      </section>}
       <section className="company-summary" aria-label="企業システム概要">
         <article><span>オンラインノード</span><strong>{onlineCount} / {snapshot.nodes.length}</strong></article>
         <article><span>平均稼働率</span><strong>{availability}%</strong></article>
@@ -53,18 +63,8 @@ export default function CompanyDashboard() {
       </section>
       <section className="company-network">
         <h2>ネットワークマップ</h2>
-        <div className="company-links" aria-label="ネットワーク接続">
-          {snapshot.connections.map((connection) => <span key={connection.id} title={`${connection.sourceNodeId} → ${connection.targetNodeId} / ${connection.simulatedLatency} ms`}>{connection.sourceNodeId} — {connection.targetNodeId}</span>)}
-        </div>
-        <div className="company-nodes">
-          {snapshot.nodes.map((node) => <article className={`company-node is-${node.status}`} key={node.id}>
-            <div className="company-node-heading"><strong>{node.name}</strong><span>{statusText[node.status]}</span></div>
-            <div className="company-meter-label"><span>正常性</span><b>{node.healthScore}%</b></div>
-            <div className="company-meter"><span style={{ width: `${node.healthScore}%` }} /></div>
-            <div className="company-meter-label"><span>負荷（シミュレーション）</span><b>{node.simulatedLoad}%</b></div>
-            <div className="company-meter"><span style={{ width: `${node.simulatedLoad}%` }} /></div>
-          </article>)}
-        </div>
+        <p className="company-map-intro">外部接続からDMZ、社内業務、データ保管へ流れる代表的な企業ネットワークです。ノードの色と負荷は現在のシミュレーション状態を示します。</p>
+        <CompanyNetworkMap nodes={snapshot.nodes} connections={snapshot.connections} simulation={snapshot.lastSimulation} />
       </section>
       <section className="company-network">
         <h2>盤面から企業状態への変換</h2>

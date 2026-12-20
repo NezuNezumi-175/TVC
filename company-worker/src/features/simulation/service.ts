@@ -92,6 +92,12 @@ export function applyBoardSimulation(state: CompanyState, event: GameEvent): Com
 
   const trace: CompanySimulationTrace = {
     rulesVersion: 1, eventId: event.eventId, turn, pieceCounts: counts, coreHits, backupCount, nodes: traceNodes,
+    boardMap: {
+      pieces: event.payload.boardPieces ?? [],
+      attackerFlags: event.payload.attackerFlags ?? [],
+      defenderFlags: event.payload.defenderFlags ?? [],
+      attackEvents: event.payload.attackEvents ?? [],
+    },
   }
   state.lastSimulation = trace
   return trace
