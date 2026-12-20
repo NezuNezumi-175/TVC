@@ -12,7 +12,7 @@ not_found_handling = "single-page-application"
 [[d1_databases]]
 binding = "DB"
 database_name = "cracker-vs-company-monitoring"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "33dd524b-050d-441f-801b-a2038b1114f5"
 migrations_dir = "migrations"
 
 [[durable_objects.bindings]]

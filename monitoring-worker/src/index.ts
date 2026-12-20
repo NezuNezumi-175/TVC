@@ -5,7 +5,6 @@ import type { CompanyService } from "../../shared/company-state"
 interface Env {
   DB: D1Database
   METRICS: AnalyticsEngineDataset
-  ARCHIVE: R2Bucket
   INTERNAL_TOKEN: string
 }
 
@@ -53,9 +52,6 @@ async function receiveEvent(request: Request, env: Env, roomId: string): Promise
       indexes: [roomId],
     })
     writeMetric(env.METRICS, { blobs: [roomId, "monitoring_consumer", "runtime"], doubles: [processingDuration, 1], indexes: [roomId] })
-    await env.ARCHIVE.put(`events/${roomId}/${event.matchId}/${event.eventId}.json`, JSON.stringify({ event, state }), {
-      httpMetadata: { contentType: "application/json" },
-    })
     return Response.json({ accepted: true })
   } catch (error) {
     console.error("monitoring.event.persist_failed", { eventId: event.eventId, roomId, error })
