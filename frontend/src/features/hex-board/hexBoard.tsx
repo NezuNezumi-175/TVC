@@ -91,6 +91,7 @@ export default function HexBoard({
 
   return (
     <div
+      className="hex-board-viewport"
       style={{
         width: "100%",
         maxWidth: "720px",
@@ -391,6 +392,7 @@ export default function HexBoard({
         })}
       </svg>
       <div
+        className="hex-board-legend"
         aria-label="盤面の駒の略号一覧"
         style={{
           display: "flex",

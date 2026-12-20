@@ -13,6 +13,7 @@ import { generateAllCoords, isOuterRing } from "./hexMath";
 import { sendGameAction } from "../../services/hexGameApi";
 import HexBoard from "./hexBoard";
 import "./attackCutIn.css";
+import "./hexGameScreen.css";
 
 const CUTIN_SPRITES = import.meta.glob("../../assets/attack-cutin-sprites/*.webp", {
   eager: true,
@@ -152,6 +153,7 @@ export default function HexGameScreen({
   onOpenCompany,
 }: HexGameScreenProps) {
   const [selectedPiece, setSelectedPiece] = useState<PieceKind | null>(null);
+  const [synergyOpen, setSynergyOpen] = useState(false);
   const [selectedCoord, setSelectedCoord] = useState<Coord | null>(null);
   const [markers, setMarkers] = useState<Coord[]>([]);
   const [markerMode, setMarkerMode] = useState(false);
@@ -343,6 +345,7 @@ export default function HexGameScreen({
 
   return (
     <main
+      className="game-screen"
       style={{
         minHeight: "100vh",
         padding: "16px",
@@ -356,6 +359,7 @@ export default function HexGameScreen({
         </div>
       )}
       <div
+        className="game-layout"
         style={{
           maxWidth: "1100px",
           margin: "0 auto",
@@ -365,8 +369,8 @@ export default function HexGameScreen({
           alignItems: "start",
         }}
       >
-        <section>
-          <div style={{ marginBottom: "12px", display: "flex", alignItems: "center", gap: "14px" }}>
+        <section className="game-board-column">
+          <div className="game-header" style={{ marginBottom: "12px", display: "flex", alignItems: "center", gap: "14px" }}>
             <strong style={{ padding: "8px 12px", borderRadius: "8px", background: "#334155", whiteSpace: "nowrap" }}>
               {game.turn}ターン目
             </strong>
@@ -409,6 +413,7 @@ export default function HexGameScreen({
         </section>
 
         <aside
+          className="game-side-panel"
           style={{
             background: "#1e293b",
             borderRadius: "8px",
@@ -418,6 +423,33 @@ export default function HexGameScreen({
             gap: "12px",
           }}
         >
+          <button
+            type="button"
+            className="game-synergy-toggle"
+            aria-expanded={synergyOpen}
+            onClick={() => setSynergyOpen((open) => !open)}
+          >
+            シナジー効果 {synergyOpen ? "を閉じる ▲" : "を表示 ▼"}
+            {sideSynergies.some((synergy) => synergy.active) && <span>発動中</span>}
+          </button>
+          {synergyOpen && <section className="game-synergy-panel" aria-label="シナジー効果">
+            {([true, false] as const).map((active) => {
+              const cards = sideSynergies.filter((synergy) => synergy.active === active);
+              return <div key={String(active)} className={`game-synergy-group${active ? " is-active" : ""}`}>
+                <h3>{active ? "発動シナジー効果" : "未発動シナジー効果"}</h3>
+                {cards.length === 0 ? <p className="game-synergy-empty">該当するシナジーはありません。</p> : cards.map((synergy) => <article key={synergy.name} className="game-synergy-card">
+                  <strong>{synergy.name}</strong>
+                  <p className="game-synergy-example">現実の例：{synergy.example}</p>
+                  <p>{synergy.context}</p>
+                  <a href={synergy.source} target="_blank" rel="noreferrer">参考資料（公的機関）</a>
+                  <p className="game-synergy-caveat">駒の組み合わせと数値効果は、現実の事例・対策をもとにしたゲーム用の簡略化です。</p>
+                  <p><b>効果：</b>{synergy.effect}</p>
+                  <p><b>駒の配置：</b>{synergy.pieces.map((piece) => PIECE_OPTIONS.Attacker.find((entry) => entry.kind === piece)?.label ?? PIECE_OPTIONS.Defender.find((entry) => entry.kind === piece)?.label ?? "バックアップ").join(" → ")}</p>
+                  <p><b>条件：</b>{synergy.condition}{!active && "（盤面にこの並びが揃うと発動）"}</p>
+                </article>)}
+              </div>;
+            })}
+          </section>}
           <div>
             <strong>自分の攻撃回数:</strong> {game.my_attack_count}
             <br />
@@ -477,14 +509,13 @@ export default function HexGameScreen({
             </div>
           )}
           {game.phase === "Placement" && (
-            <div
-              style={{ display: "flex", flexDirection: "column", gap: "8px" }}
-            >
+            <div className="game-placement-controls" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               <span style={{ color: "#cbd5e1", fontSize: "12px" }}>
                 確定前は自分の仮置き駒を再クリックすると取り消せます
               </span>
-              <strong style={{ fontSize: "14px" }}>配置する駒</strong>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "8px" }}>
+              <details className="game-piece-picker">
+                <summary>配置する駒を選ぶ{selectedPiece ? `：${PIECE_DETAILS[selectedPiece].motif} ${PIECE_OPTIONS[mySide].find((piece) => piece.kind === selectedPiece)?.label ?? selectedPiece}` : ""}</summary>
+                <div className="game-piece-options" style={{ display: "grid", gridTemplateColumns: "1fr", gap: "8px" }}>
                 <button
                   type="button"
                   onClick={() => setSelectedPiece(null)}
@@ -543,7 +574,8 @@ export default function HexGameScreen({
                     </span>
                   </button>
                 ))}
-              </div>
+                </div>
+              </details>
 
               {canTransform && selectedCoord && (
                 <button
@@ -570,6 +602,7 @@ export default function HexGameScreen({
           {game.phase !== "Finished" && (
             <button
               type="button"
+              className="game-confirm-button"
               disabled={busy || game.waiting_for_opponent}
               onClick={() => void runAction({ type: "confirm" })}
               style={{
@@ -596,24 +629,6 @@ export default function HexGameScreen({
 
         </aside>
       </div>
-      <section aria-label="シナジー効果" style={{ maxWidth: "1100px", margin: "22px auto 0", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "16px" }}>
-        {([true, false] as const).map((active) => {
-          const cards = sideSynergies.filter((synergy) => synergy.active === active);
-          return <div key={String(active)} style={{ padding: "14px", borderRadius: "10px", background: "#1e293b", border: `1px solid ${active ? "#22d3ee" : "#475569"}` }}>
-            <h3 style={{ margin: "0 0 10px", color: active ? "#67e8f9" : "#cbd5e1" }}>{active ? "発動シナジー効果" : "不発動シナジー効果"}</h3>
-            {cards.length === 0 ? <p style={{ margin: 0, color: "#94a3b8", fontSize: "13px" }}>該当するシナジーはありません。</p> : cards.map((synergy) => <article key={synergy.name} style={{ marginTop: "10px", padding: "12px", borderRadius: "8px", background: "#0f172a", border: "1px solid #334155" }}>
-              <strong>{synergy.name}</strong>
-              <p style={{ margin: "8px 0 4px", color: "#fbbf24", fontSize: "12px" }}>現実の例：{synergy.example}</p>
-              <p style={{ margin: "4px 0", color: "#cbd5e1", fontSize: "12px", lineHeight: 1.5 }}>{synergy.context}</p>
-              <a href={synergy.source} target="_blank" rel="noreferrer" style={{ color: "#7dd3fc", fontSize: "11px" }}>参考資料（公的機関）</a>
-              <p style={{ margin: "4px 0", color: "#64748b", fontSize: "11px" }}>駒の組み合わせと数値効果は、現実の事例・対策をもとにしたゲーム用の簡略化です。</p>
-              <p style={{ margin: "6px 0", color: "#e2e8f0", fontSize: "12px" }}><b>効果：</b>{synergy.effect}</p>
-              <p style={{ margin: "4px 0", color: "#94a3b8", fontSize: "12px" }}><b>駒の配置：</b>{synergy.pieces.map((piece) => PIECE_OPTIONS.Attacker.find((entry) => entry.kind === piece)?.label ?? PIECE_OPTIONS.Defender.find((entry) => entry.kind === piece)?.label ?? "バックアップ").join(" → ")}</p>
-              <p style={{ margin: "4px 0 0", color: "#94a3b8", fontSize: "12px" }}><b>条件：</b>{synergy.condition}{!active && "（盤面にこの並びが揃うと発動）"}</p>
-            </article>)}
-          </div>;
-        })}
-      </section>
       {cutInEvents.length > 0 && (
         <div className="attack-cutin-backdrop" role="status" aria-live="assertive">
           <div className="attack-cutin-panel">

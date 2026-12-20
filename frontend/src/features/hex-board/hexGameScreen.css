@@ -1,0 +1,181 @@
+.game-screen {
+  display: flex !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  flex-direction: column;
+  padding: clamp(6px, 1.2vh, 14px) !important;
+}
+
+.game-layout {
+  width: 100%;
+  max-width: none !important;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 330px) !important;
+  gap: clamp(8px, 1.2vw, 16px) !important;
+  align-items: stretch !important;
+  margin: 0 !important;
+}
+
+.game-board-column {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.game-header {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px !important;
+  margin-bottom: 6px !important;
+}
+
+.game-header h2 { font-size: clamp(14px, 1.6vw, 20px) !important; }
+.game-header [aria-label="ターン進行"] { margin-top: 4px !important; }
+
+.hex-board-viewport {
+  display: flex !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.hex-board-viewport > svg {
+  width: 100% !important;
+  height: auto !important;
+  max-height: calc(100% - 48px);
+  flex: 1 1 auto;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.hex-board-legend {
+  width: 100%;
+  max-height: 44px;
+  flex: 0 0 auto;
+  overflow-y: auto;
+  margin-top: 4px !important;
+  padding: 5px !important;
+}
+
+.game-side-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px !important;
+  scrollbar-gutter: stable;
+}
+
+.game-synergy-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #52647b;
+  border-radius: 6px;
+  color: #e2e8f0;
+  background: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-synergy-toggle span {
+  padding: 3px 7px;
+  border-radius: 99px;
+  color: #06202a;
+  background: #67e8f9;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.game-synergy-panel {
+  display: grid;
+  max-height: min(42vh, 430px);
+  gap: 10px;
+  overflow-y: auto;
+  padding: 10px 4px 10px 0;
+  overscroll-behavior: contain;
+}
+
+.game-synergy-group {
+  padding: 10px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #172235;
+}
+
+.game-synergy-group.is-active { border-color: #22d3ee; }
+.game-synergy-group h3 { margin: 0 0 8px; color: #cbd5e1; font-size: 13px; }
+.game-synergy-group.is-active h3 { color: #67e8f9; }
+.game-synergy-empty { margin: 0; color: #94a3b8; font-size: 12px; }
+
+.game-synergy-card {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #334155;
+  border-radius: 7px;
+  background: #0f172a;
+  font-size: 12px;
+}
+
+.game-synergy-card p { margin: 5px 0; color: #cbd5e1; line-height: 1.5; }
+.game-synergy-card a { color: #7dd3fc; font-size: 11px; }
+.game-synergy-card .game-synergy-example { color: #fbbf24; }
+.game-synergy-card .game-synergy-caveat { color: #94a3b8; font-size: 10px; }
+.game-synergy-card p:last-child { color: #aab7c8; }
+
+.game-piece-picker {
+  border: 1px solid #52647b;
+  border-radius: 6px;
+  background: #172235;
+}
+
+.game-piece-picker > summary {
+  padding: 9px 10px;
+  color: #f1f5f9;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.game-piece-picker[open] > summary { border-bottom: 1px solid #475569; }
+.game-piece-options { max-height: min(42vh, 390px); overflow-y: auto; padding: 8px; overscroll-behavior: contain; }
+.game-piece-options > button { min-height: 58px; padding: 7px !important; }
+.game-piece-options svg { width: 46px !important; height: 46px !important; flex-basis: 46px !important; }
+.game-piece-options > button > span { gap: 2px !important; }
+.game-confirm-button { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -8px 14px #1e293b; }
+
+@media (max-width: 850px) {
+  .game-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .game-board-column { min-height: 0; }
+  .game-side-panel { padding: 8px !important; }
+  .game-header { gap: 6px !important; }
+  .game-header [aria-label="ターン進行"] { gap: 3px !important; }
+  .game-header [aria-label="ターン進行"] span { padding: 3px 5px !important; font-size: 9px !important; }
+  .game-synergy-panel { max-height: 30vh; }
+  .game-piece-options { max-height: 30vh; }
+}
+
+@media (max-height: 680px) {
+  .game-screen { padding: 5px !important; }
+  .game-header h2 { font-size: 14px !important; }
+  .game-header [aria-label="ターン進行"] span { padding: 2px 5px !important; font-size: 9px !important; }
+  .hex-board-legend { max-height: 34px; }
+}
