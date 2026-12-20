@@ -103,6 +103,9 @@ export default function TutorialFlagPracticePage() {
   };
   const currentLabel = side === "Attacker" ? "クラッカー側" : "カンパニー側";
   const ownAttackCount = view.my_attack_count;
+  const targetFlagPlaced = view.my_flags.some(
+    (flag) => flag.q === setup.target.q && flag.r === setup.target.r,
+  );
 
   const flagTarget = () => {
     if (resolved) return;
@@ -182,17 +185,20 @@ export default function TutorialFlagPracticePage() {
         <p className="tutorial-eyebrow">{currentLabel} / 旗を使った攻撃</p>
         <h1>{resolved ? "旗への攻撃を確認しました" : "旗を置いて攻撃する"}</h1>
         <p className="tutorial-lead">
-          駒を置いただけでは攻撃先は決まりません。攻撃したい相手のマスに旗を置き、行動を確定して攻撃結果を確認しましょう。
+          {resolved
+            ? "チュートリアルはここまでです。実際の対戦を始めるには、ホーム画面に戻って「始める」ボタンを押してください。"
+            : "駒を置いただけでは攻撃先は決まりません。攻撃したい相手のマスに旗を置き、行動を確定して攻撃結果を確認しましょう。"}
         </p>
         <div className="tutorial-practice-layout">
           <div className="tutorial-practice-board">
             <HexBoard
               board={board}
               highlightedCoords={resolved ? [] : [setup.target]}
+              tutorialFlagHintCoord={!resolved && !targetFlagPlaced ? setup.target : null}
               myFlags={view.my_flags}
               onTileRightClick={handleRightClick}
             />
-            <p>光っている相手の駒を右クリックして旗を置きます。</p>
+            <p>矢印の先の相手駒を右クリックして旗を置きます。</p>
           </div>
           <aside className="tutorial-placement-card tutorial-practice-card">
             <span className="tutorial-side-label">{currentLabel}の攻撃</span>
@@ -230,14 +236,9 @@ export default function TutorialFlagPracticePage() {
               <button
                 className="tutorial-next-piece"
                 type="button"
-                onClick={() =>
-                  navigate(
-                    `/tutorial/practice?side=${side === "Attacker" ? "cracker" : "company"}`,
-                    { state: routeState },
-                  )
-                }
+                onClick={() => navigate("/")}
               >
-                2ターンの実戦練習へ <span aria-hidden="true">→</span>
+                ホームに戻って「始める」へ <span aria-hidden="true">→</span>
               </button>
             )}
           </aside>
