@@ -13,6 +13,8 @@ import "./company-home.css";
 
 export default function CompanyHome() {
   const { roomId = "" } = useParams();
+  const isLocalDevelopmentHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  const gameFrontendBase = import.meta.env.DEV || isLocalDevelopmentHost ? "http://127.0.0.1:5173" : "";
   const [session, setSession] = useState<CompanySession | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [section, setSection] = useState<AdminSection>("dashboard");
@@ -73,8 +75,8 @@ export default function CompanyHome() {
 
   return <main className="company-dashboard">
     <header className="company-header">
-      <a className="company-brand" href={`/room/${encodeURIComponent(roomId)}`} aria-label="NTC西日本・ゲームに戻る"><span className="brand-mark">N</span><span><b>NTC西日本</b><small>SECURITY WORKSPACE</small></span></a>
-      <div className="company-header-actions"><span className="room-chip"><i /> ROOM {roomId}</span><span className="account-chip"><b>{session.user.display_name}</b><small>{session.roleLabel}</small></span><button className="logout-button" onClick={() => void onLogout()}>ログアウト</button><a href={`/room/${encodeURIComponent(roomId)}/company`}>インフラ監視 <span>↗</span></a><a className="back-link" href={`/room/${encodeURIComponent(roomId)}`}>ゲームに戻る</a></div>
+      <a className="company-brand" href={`${gameFrontendBase}/room/${encodeURIComponent(roomId)}`} aria-label="NTC西日本・ゲームに戻る"><span className="brand-mark">N</span><span><b>NTC西日本</b><small>SECURITY WORKSPACE</small></span></a>
+      <div className="company-header-actions"><span className="room-chip"><i /> ROOM {roomId}</span><span className="account-chip"><b>{session.user.display_name}</b><small>{session.roleLabel}</small></span><button className="logout-button" onClick={() => void onLogout()}>ログアウト</button><a href={`${gameFrontendBase}/room/${encodeURIComponent(roomId)}/company`}>インフラ監視 <span>↗</span></a><a className="back-link" href={`${gameFrontendBase}/room/${encodeURIComponent(roomId)}`}>ゲームに戻る</a></div>
     </header>
     <div className="company-admin-layout">
       <CompanySidebar section={section} onNavigate={navigate} permissions={visibleSections} isOwner={isOwner} />

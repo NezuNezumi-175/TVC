@@ -1,9 +1,9 @@
-.company-dashboard { min-height: 100vh; padding: clamp(20px, 4vw, 52px); color: #e6edf8; background: #0b1220; }
+.company-dashboard { min-height: 100vh; padding: clamp(20px, 4vw, 52px); color: #f2f3ef; background: linear-gradient(180deg, rgb(10 22 33 / 68%), rgb(10 22 33 / 78%)), url('../../assets/background_office.webp') center / cover fixed no-repeat; }
 .company-header { max-width: 1200px; margin: 0 auto 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .company-header h1 { margin: 4px 0; font-size: clamp(26px, 4vw, 42px); }
 .company-header a { color: #9bd7ff; border: 1px solid #38506a; border-radius: 8px; padding: 10px 14px; text-decoration: none; }
 .company-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.company-eyebrow { margin: 0; color: #8bb7d7; font-size: 12px; letter-spacing: .12em; }
+.company-eyebrow { margin: 0; color: #b8d1df; font-size: 12px; letter-spacing: .12em; }
 .company-data-note,.company-error { max-width: 1200px; margin: 0 auto 20px; padding: 12px 16px; border-radius: 8px; background: #172337; color: #c4d1df; }
 .company-error { color: #ffd0d0; background: #4b1f2a; }
 .company-summary,.company-network { max-width: 1200px; margin: 0 auto 20px; }

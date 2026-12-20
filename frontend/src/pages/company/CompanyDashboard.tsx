@@ -37,7 +37,7 @@ export default function CompanyDashboard() {
   return <main className="company-dashboard">
     <header className="company-header">
       <div><p className="company-eyebrow">CRACKER VS COMPANY / ROOM {roomId}</p><h1>企業インフラ監視</h1></div>
-      <div className="company-header-actions"><Link to={`/room/${encodeURIComponent(roomId)}`}>ゲームに戻る</Link><a target="_blank" rel="noreferrer" href={`${companyFrontendBase}/rooms/${encodeURIComponent(roomId)}/virtual_company/home`}>社内管理システムを開く ↗</a></div>
+      <div className="company-header-actions"><Link to={`/room/${encodeURIComponent(roomId)}`}>ゲームに戻る</Link><a href={`${companyFrontendBase}/rooms/${encodeURIComponent(roomId)}/virtual_company/home`}>社内管理システムを開く</a></div>
     </header>
     <p className="company-data-note">ネットワーク負荷と稼働率はゲーム内のシミュレーション値です。API応答時間とD1レコード数は実際に測定・取得した値です。</p>
     {error && <p className="company-error" role="alert">{error}</p>}
