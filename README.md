@@ -22,14 +22,13 @@ npm ci
 npm --prefix frontend ci
 npm --prefix company-frontend ci
 npm run db:local
-npm run db:company-local
 ```
 
 ```powershell
 npm run dev:workers
 ```
 
-このコマンドが両フロントエンドをビルドし、Game・Company・Monitoring WorkerとGame Frontend・Company FrontendのViteサーバーをまとめて起動します。Game画面は <http://localhost:5173>、Company画面はRoom画面から開くか <http://127.0.0.1:5174/rooms/ROOM_ID/virtual_company/home> を開きます。終了するときはターミナルで `Ctrl+C` を押すと全プロセスを終了します。
+このコマンドはCompany/MonitoringのローカルD1 migrationを適用してから両フロントエンドをビルドし、Game・Company・Monitoring WorkerとGame Frontend・Company FrontendのViteサーバーをまとめて起動します。Game画面は <http://localhost:5173>、Company画面はRoom画面から開くか <http://127.0.0.1:5174/rooms/ROOM_ID/virtual_company/home> を開きます。終了するときはターミナルで `Ctrl+C` を押すと全プロセスを終了します。
 
 ### 2人で試す
 
@@ -45,11 +44,10 @@ npm run dev:workers -- --ip 0.0.0.0
 
 ### フロントエンドを編集しながら試す
 
-画面の変更をすぐ反映したい場合も、同じコマンドですべて起動できます。
+画面の変更をすぐ反映したい場合も、Game用D1を一度初期化した後は同じコマンドですべて起動できます。Company/Monitoring用migrationは起動時に適用されます。
 
 ```powershell
 npm run db:local
-npm run db:company-local
 npm run dev:workers
 ```
 
@@ -145,7 +143,7 @@ Monitoring Worker専用D1にRoom別の架空社員、アカウント、顧客、
 
 Northstar Solutionsの7部署・架空社員24名・社内システム12件をRoom別Monitoring D1へ登録します。ネットワークはゾーンと重要度を持つ15ノードで構成し、各システムの状態は盤面シミュレーションの担当ノードに連動します。システムの定義コードは `company-worker/src/systems/` 内で業務領域ごとに分けています。部署別の利用権限、サンプル契約・案件、アクセス方針、監視ルールも初期データとして登録します。
 
-新しいmigrationをローカルD1へ適用するには、Workerを止めて `npm run db:company-local` を実行してから起動し直してください。既存のローカルデータは削除しません。
+Company/Monitoring用の新しいmigrationは `npm run dev:workers` 起動時に適用されます。既存のローカルデータは削除しません。
 
 ### 第7段階：Room別の社内管理UI
 
@@ -182,11 +180,10 @@ INTERNAL_TOKEN=local-monitoring-token
 
 ```powershell
 npm run db:local
-npm run db:company-local
 npm run dev:worker
 ```
 
-`npm run dev:worker` は3つのTypeScript Workerを起動します。`Ctrl+C` でWorker群をまとめて終了できます。
+`npm run dev:worker` はCompany/Monitoring用migrationを適用してから3つのTypeScript Workerを起動します。`Ctrl+C` でWorker群をまとめて終了できます。
 
 ### Cloudflareへデプロイ
 
