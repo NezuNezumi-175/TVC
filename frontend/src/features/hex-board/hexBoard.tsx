@@ -39,6 +39,7 @@ export interface HexBoardProps {
   attackEvents?: AttackEvent[];
   selectedCoord?: Coord | null;
   highlightedCoords?: Coord[];
+  tutorialFlagHintCoord?: Coord | null;
   scanAreaCoords?: Coord[];
   synergyCoords?: Coord[];
   myFlags?: Coord[];
@@ -54,6 +55,7 @@ export default function HexBoard({
   attackEvents = [],
   selectedCoord = null,
   highlightedCoords = [],
+  tutorialFlagHintCoord = null,
   scanAreaCoords = [],
   synergyCoords = [],
   myFlags = [],
@@ -390,6 +392,21 @@ export default function HexBoard({
             </g>
           );
         })}
+        {tutorialFlagHintCoord && (() => {
+          const target = axialToPixel(tutorialFlagHintCoord, HEX_RADIUS);
+          return (
+            <g className="tutorial-flag-arrow" aria-hidden="true">
+              <defs>
+                <marker id="tutorial-flag-arrowhead" markerWidth="9" markerHeight="9" refX="9" refY="4.5" orient="auto">
+                  <path d="M0,0 L9,4.5 L0,9 Z" fill="#facc15" />
+                </marker>
+              </defs>
+              <rect x={target.x - 73} y={target.y - 102} width="146" height="30" rx="15" className="tutorial-flag-arrow-label" />
+              <text x={target.x} y={target.y - 82} textAnchor="middle" className="tutorial-flag-arrow-text">ここに旗を置いてね</text>
+              <path d={`M ${target.x} ${target.y - 68} L ${target.x} ${target.y}`} className="tutorial-flag-arrow-line" markerEnd="url(#tutorial-flag-arrowhead)" />
+            </g>
+          );
+        })()}
       </svg>
       <div
         className="hex-board-legend"

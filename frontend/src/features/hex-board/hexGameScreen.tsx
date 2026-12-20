@@ -14,6 +14,7 @@ import { sendGameAction } from "../../services/hexGameApi";
 import HexBoard from "./hexBoard";
 import "./attackCutIn.css";
 import "./hexGameScreen.css";
+import "./gameQuickGuide.css";
 
 const CUTIN_SPRITES = import.meta.glob("../../assets/attack-cutin-sprites/*.webp", {
   eager: true,
@@ -160,6 +161,16 @@ export default function HexGameScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [turnToast, setTurnToast] = useState("");
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  useEffect(() => {
+    if (!guideOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setGuideOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [guideOpen]);
   const previousTurn = useRef(game.turn);
   const previousPhase = useRef(game.phase);
   const attackPhaseStartedAt = useRef<number | null>(null);
@@ -391,6 +402,9 @@ export default function HexGameScreen({
             </div>
             <button type="button" onClick={onOpenCompany} style={{ marginLeft: "auto", padding: "9px 12px", borderRadius: "8px", border: "1px solid #475569", background: "#1e293b", color: "#e2e8f0", cursor: "pointer", whiteSpace: "nowrap" }}>
               企業インフラ
+            </button>
+            <button type="button" className="game-guide-open" onClick={() => setGuideOpen(true)}>
+              遊び方
             </button>
           </div>
 
@@ -682,6 +696,35 @@ export default function HexGameScreen({
               })}
             </div>
           </div>
+        </div>
+      )}
+      {guideOpen && (
+        <div className="game-guide-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setGuideOpen(false); }}>
+          <section className="game-guide-dialog" role="dialog" aria-modal="true" aria-labelledby="game-guide-title">
+            <header className="game-guide-header">
+              <div><span>QUICK REFERENCE</span><h2 id="game-guide-title">対戦中の遊び方</h2></div>
+              <button type="button" className="game-guide-close" aria-label="遊び方を閉じる" onClick={() => setGuideOpen(false)}>×</button>
+            </header>
+            <p className="game-guide-current">現在：{game.turn}ターン目 / {PHASE_LABEL[game.phase]}</p>
+            <div className="game-guide-flow" aria-label="1ターンの流れ">
+              {[
+                ["01", "探知", "相手の駒を探す"],
+                ["02", "駒を配置", "駒を選んでマスへ"],
+                ["03", "旗を設置", "攻撃先を右クリック"],
+                ["04", "行動を確定", "両者確定後に解決"],
+              ].map(([number, title, detail], index) => (
+                <div className={`game-guide-step${TURN_PHASES[index] === game.phase ? " is-current" : ""}`} key={number}>
+                  <span>{number}</span><b>{title}</b><small>{detail}</small>
+                  {index < 3 && <i aria-hidden="true">→</i>}
+                </div>
+              ))}
+            </div>
+            <div className="game-guide-columns">
+              <article className="game-guide-side game-guide-attacker"><span>CRACKER</span><h3>クラッカー側</h3><p>攻撃駒を配置し、相手の駒やコアサーバーに旗を立てます。</p><strong>コアに3回攻撃を成功させると勝利</strong></article>
+              <article className="game-guide-side game-guide-company"><span>COMPANY</span><h3>カンパニー側</h3><p>バックアップや防御駒を配置し、探知と旗で攻撃を防ぎます。</p><strong>コアを守って15ターン耐えると勝利</strong></article>
+            </div>
+            <p className="game-guide-note">駒の配置や旗は、画面右側の案内を見ながら操作できます。相手の行動を待つ間は「行動を確定」できません。</p>
+          </section>
         </div>
       )}
     </main>
