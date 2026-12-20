@@ -53,12 +53,20 @@ export interface CompanyState {
 }
 
 export interface CompanySimulationTrace {
-  rulesVersion: 1
+  rulesVersion: 2
   eventId: string
   turn: number
   pieceCounts: Record<string, number>
   coreHits: number
   backupCount: number
+  attackerFlagCount: number
+  defenderFlagCount: number
+  attackerFlagSpread: number
+  defenderFlagSpread: number
+  exposedFlags: number
+  attackReadiness: number
+  successfulAttacks: number
+  boardRisk: number
   nodes: Array<{ nodeId: string; pressure: number; mitigation: number; load: number; status: NodeStatus }>
 }
 

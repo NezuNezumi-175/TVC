@@ -69,11 +69,17 @@ export default function CompanyDashboard() {
       <section className="company-network">
         <h2>盤面から企業状態への変換</h2>
         {!snapshot.lastSimulation ? <p>確定した盤面データを待っています。</p> : <>
-          <p className="company-data-note">ルール v{snapshot.lastSimulation.rulesVersion} / {snapshot.lastSimulation.turn}ターン目。負荷はシミュレーション点で、max(0, 圧力 − 防御効果) を0〜100に収めています。</p>
+          <p className="company-data-note">ルール v{snapshot.lastSimulation.rulesVersion} / {snapshot.lastSimulation.turn}ターン目。駒数に加え、配置距離、フラッグの数・分散、序盤の防御準備、確定した攻撃結果を使ったシミュレーション値です。実測値ではありません。</p>
           <div className="company-piece-counts">
             {Object.entries(snapshot.lastSimulation.pieceCounts).filter(([, count]) => count > 0).map(([piece, count]) => <span key={piece}>{piece} <b>{count}</b></span>)}
             <span>コア被害 <b>{snapshot.lastSimulation.coreHits}</b></span>
             <span>バックアップ残数 <b>{snapshot.lastSimulation.backupCount}/3</b></span>
+            <span>攻撃フラッグ <b>{snapshot.lastSimulation.attackerFlagCount}</b>（露出 {snapshot.lastSimulation.exposedFlags}）</span>
+            <span>防御フラッグ <b>{snapshot.lastSimulation.defenderFlagCount}</b></span>
+            <span>フラッグ平均距離 攻撃 <b>{snapshot.lastSimulation.attackerFlagSpread}</b> / 防御 <b>{snapshot.lastSimulation.defenderFlagSpread}</b></span>
+            <span>攻撃準備度 <b>{snapshot.lastSimulation.attackReadiness}</b></span>
+            <span>攻撃成功 <b>{snapshot.lastSimulation.successfulAttacks}</b></span>
+            <span>盤面リスク <b>{snapshot.lastSimulation.boardRisk}</b></span>
           </div>
           <div className="company-rule-table" role="table" aria-label="ノードごとのシミュレーション計算">
             <div className="company-rule-row company-rule-head" role="row"><span>ノード</span><span>圧力</span><span>防御効果</span><span>負荷</span><span>状態</span></div>

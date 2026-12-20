@@ -8,8 +8,8 @@ const PIECE_KINDS: CompanyPieceKind[] = [
 
 type Rule = { pressure: (n: Record<CompanyPieceKind, number>, hits: number, turn: number, backups: number) => number; mitigation: (n: Record<CompanyPieceKind, number>, hits: number, turn: number, backups: number) => number }
 
-// Rule version 1 maps board inventory and completed core hits to virtual demand.
-// Each coefficient is a simulation point, not a real request or server measurement.
+// Rule version 2 combines inventory, board geometry, flags, turn age and resolved attacks.
+// Values are simulation points, not real request or server measurements.
 const RULES: Record<string, Rule> = {
   internet: { pressure: (n) => 8 + n.DDoS * 16 + n.Distributed * 3 + n.Trojan * 2, mitigation: () => 0 },
   dns: { pressure: (n) => 6 + n.DDoS * 8 + n.Distributed * 3, mitigation: (n) => n.FW * 2 + n.Secure * 2 },
@@ -31,19 +31,67 @@ const RULES: Record<string, Rule> = {
 
 const clamp = (value: number) => Math.max(0, Math.min(100, Math.round(value)))
 const severityRank = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 } as const
+type Coord = { q: number; r: number }
+const hexDistance = (a: Coord, b: Coord) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n))
+
+const NODE_ATTACKERS: Record<string, CompanyPieceKind[]> = {
+  internet: ["DDoS", "Distributed"], dns: ["DDoS", "Distributed"], waf: ["DDoS", "Distributed", "Anonymous"],
+  web: ["Distributed", "Anonymous", "Attack", "Trojan"], api: ["Attack", "Trojan", "Distributed"],
+  auth: ["Anonymous", "Trojan", "Attack"], application: ["Attack", "Trojan", "Distributed"],
+  erp: ["Attack", "Trojan"], hrm: ["Attack", "Trojan", "Anonymous"], crm: ["Attack", "Anonymous", "Distributed"],
+  dev: ["Attack", "Trojan"], file: ["Attack", "Trojan"], database: ["Attack", "Trojan"],
+  backup: ["Attack", "Trojan"], security: ["Anonymous", "Trojan", "Attack", "DDoS"], monitoring: ["Anonymous", "Trojan"],
+}
+const NODE_DEFENDERS: Record<string, CompanyPieceKind[]> = {
+  internet: ["FW", "DDoSScrubbing"], dns: ["FW", "Secure"], waf: ["FW", "DDoSScrubbing"], web: ["FW", "Vpn"],
+  api: ["FW", "Secure", "AntiVirus"], auth: ["Vpn", "Secure", "AntiVirus"], application: ["FW", "AntiVirus"],
+  erp: ["Secure", "AntiVirus"], hrm: ["Secure", "AntiVirus"], crm: ["FW", "Secure", "AntiVirus"],
+  dev: ["Vpn", "Secure", "AntiVirus"], file: ["Vpn", "Secure", "AntiVirus", "Backup"],
+  database: ["Secure", "AntiVirus", "Backup"], backup: ["Backup", "Secure"],
+  security: ["Vpn", "FW", "Secure", "AntiVirus"], monitoring: ["Secure", "AntiVirus", "FW"],
+}
 
 export function applyBoardSimulation(state: CompanyState, event: GameEvent): CompanySimulationTrace {
   const counts = Object.fromEntries(PIECE_KINDS.map((kind) => [kind, Math.max(0, Math.floor(event.payload.pieceCounts?.[kind] ?? 0))])) as Record<CompanyPieceKind, number>
   const backupCount = Math.max(0, Math.min(3, event.payload.backupCount ?? counts.Backup))
   const coreHits = Math.max(0, event.payload.coreHits ?? 0)
   const turn = Math.max(0, event.payload.turn ?? 0)
+  const pieces = (event.payload.boardPieces ?? []).filter((piece) => Number.isFinite(piece.q) && Number.isFinite(piece.r))
+  const attackers = pieces.filter((piece) => ["Distributed", "Anonymous", "Attack", "DDoS", "Trojan"].includes(piece.kind))
+  const defenders = pieces.filter((piece) => !["Distributed", "Anonymous", "Attack", "DDoS", "Trojan"].includes(piece.kind))
+  const maturedAttackers = attackers.filter((piece) => turn - piece.placedTurn >= 2).length
+  const attackerFlags = event.payload.attackerFlags ?? []
+  const defenderFlags = event.payload.defenderFlags ?? []
+  const flagDistances = attackerFlags.flatMap((a, i) => attackerFlags.slice(i + 1).map((b) => hexDistance(a, b)))
+  const attackerFlagSpread = flagDistances.length ? Math.round(flagDistances.reduce((sum, d) => sum + d, 0) / flagDistances.length * 10) / 10 : 0
+  const defenseFlagDistances = defenderFlags.flatMap((a, i) => defenderFlags.slice(i + 1).map((b) => hexDistance(a, b)))
+  const defenderFlagSpread = defenseFlagDistances.length ? Math.round(defenseFlagDistances.reduce((sum, d) => sum + d, 0) / defenseFlagDistances.length * 10) / 10 : 0
+  const exposedFlags = attackerFlags.filter((flag) => !defenders.some((piece) => { const distance = hexDistance(flag, piece); return distance > 0 && distance <= 1 })).length
+  const successfulAttacks = (event.payload.attackEvents ?? []).filter((attack) => attack.side === "Attacker" && ["destroyed", "core-hit"].includes(attack.outcome ?? "")).length
+  const nearestAttackToFlag = attackerFlags.length && attackers.length
+    ? Math.min(...attackers.flatMap((piece) => attackerFlags.map((flag) => hexDistance(piece, flag)))) : 6
+  const turnOpening = clamp01((5 - turn) / 4)
+  const attackReadiness = Math.round(clamp(attackers.length * 5 + maturedAttackers * 3 + Math.max(0, attackerFlags.length - 1) * 4 + Math.max(0, 3 - nearestAttackToFlag) * 6 + turnOpening * Math.max(0, 8 - defenders.length) * 2 + successfulAttacks * 8))
+  const boardRisk = Math.round(clamp(exposedFlags * 8 + attackerFlagSpread * Math.max(0, attackerFlags.length - 1) * 2 + attackReadiness * 0.35))
   const traceNodes: CompanySimulationTrace["nodes"] = []
 
   for (const node of state.nodes) {
     const rule = RULES[node.id]
     if (!rule) continue
-    const pressure = Math.max(0, rule.pressure(counts, coreHits, turn, backupCount))
-    const mitigation = Math.max(0, rule.mitigation(counts, coreHits, turn, backupCount))
+    const matchingAttackers = attackers.filter((piece) => (NODE_ATTACKERS[node.id] ?? []).includes(piece.kind))
+    const maturedRelated = matchingAttackers.filter((piece) => turn - piece.placedTurn >= 2).length
+    const matchingDefenders = defenders.filter((piece) => (NODE_DEFENDERS[node.id] ?? []).includes(piece.kind))
+    const nearbyAttackers = matchingAttackers.filter((attacker) => matchingDefenders.some((defender) => hexDistance(attacker, defender) <= 2)).length
+    const exposedAttackers = matchingAttackers.filter((attacker) => !matchingDefenders.some((defender) => hexDistance(attacker, defender) <= 2)).length
+    const proximityPressure = Math.min(20, exposedAttackers * Math.max(0, 3 - nearestAttackToFlag) * 2 + maturedRelated * 2)
+    const nearbyDefenseBonus = Math.min(12, nearbyAttackers * 3)
+    const openingPressure = turn < 5 && (node.id === "internet" || node.id === "waf" || node.id === "auth") ? Math.round(turnOpening * Math.max(0, 6 - matchingDefenders.length) * 2) : 0
+    const flagPressure = attackerFlags.length ? Math.min(12, exposedFlags * 2 + Math.max(0, attackerFlagSpread - 2) * 2) : 0
+    const relevantHits = (event.payload.attackEvents ?? []).filter((attack) => attack.side === "Attacker" && attack.outcome === "destroyed" && (NODE_ATTACKERS[node.id] ?? []).includes(attack.sourcePiece as CompanyPieceKind)).length
+    const successfulHitPressure = Math.min(24, relevantHits * 8)
+    const pressure = Math.max(0, rule.pressure(counts, coreHits, turn, backupCount) + proximityPressure + openingPressure + flagPressure + successfulHitPressure)
+    const mitigation = Math.max(0, rule.mitigation(counts, coreHits, turn, backupCount) + nearbyDefenseBonus)
     const load = clamp(pressure - mitigation)
     let status: NodeStatus
     if (node.id === "backup") status = backupCount === 0 ? "offline" : backupCount === 1 ? "degraded" : "online"
@@ -91,7 +139,9 @@ export function applyBoardSimulation(state: CompanyState, event: GameEvent): Com
   }
 
   const trace: CompanySimulationTrace = {
-    rulesVersion: 1, eventId: event.eventId, turn, pieceCounts: counts, coreHits, backupCount, nodes: traceNodes,
+    rulesVersion: 2, eventId: event.eventId, turn, pieceCounts: counts, coreHits, backupCount,
+    attackerFlagCount: attackerFlags.length, defenderFlagCount: defenderFlags.length, attackerFlagSpread, defenderFlagSpread,
+    exposedFlags, attackReadiness, successfulAttacks, boardRisk, nodes: traceNodes,
   }
   state.lastSimulation = trace
   return trace

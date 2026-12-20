@@ -55,6 +55,13 @@ function companyPayload(game: ReturnType<typeof parseGame>, winner?: string) {
     coreHits: game.core_hits,
     backupCount: game.board.tiles.filter((tile) => tile.piece === "Backup").length,
     pieceCounts,
+    boardPieces: game.board.tiles.flatMap((tile) => tile.piece ? [{ kind: tile.piece, q: tile.coord.q, r: tile.coord.r, placedTurn: tile.placed_turn }] : []),
+    attackerFlags: game.flags.attacker,
+    defenderFlags: game.flags.defender,
+    attackEvents: game.attack_events.map((event) => ({
+      side: event.side, q: event.coord.q, r: event.coord.r, sourcePiece: event.source_piece,
+      outcome: event.outcome, targetPiece: event.target_piece, destroyedPiece: event.destroyed_piece,
+    })),
     winner,
   }
 }

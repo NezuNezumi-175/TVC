@@ -17,6 +17,7 @@ import TutorialCompanyPiecesPage from './pages/tutorial/TutorialCompanyPiecesPag
 import TutorialPracticePage from './pages/tutorial/TutorialPracticePage'
 import TutorialFlagPracticePage from './pages/tutorial/TutorialFlagPracticePage'
 import SecurityGuidePage from './pages/security-guide/SecurityGuidePage'
+import SecuritySimulationPage from './pages/security-guide/SecuritySimulationPage'
 import CompanyDashboard from './pages/company/CompanyDashboard'
 
 import './styles/global.css'
@@ -30,6 +31,7 @@ function App() {
       <Routes>
         <Route path="/" element={<TitlePage />} />
         <Route path="/security-guide" element={<SecurityGuidePage />} />
+        <Route path="/security-guide/simulation" element={<SecuritySimulationPage />} />
         <Route path="/summary" element={<SummaryPage />} />
         <Route path="/tutorial" element={<TutorialSideSelectPage />} />
         <Route path="/tutorial/overview" element={<TutorialPage />} />

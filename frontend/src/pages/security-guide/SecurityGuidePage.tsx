@@ -32,7 +32,7 @@ const synergies = [
 export default function SecurityGuidePage() {
   const navigate = useNavigate()
   return <main className="security-guide">
-    <header className="sg-header"><button onClick={() => navigate('/')}>← タイトルへ</button><span>TVC / FIELD GUIDE</span></header>
+    <header className="sg-header"><button onClick={() => navigate('/')}>← タイトルへ</button><span>TVC / FIELD GUIDE</span><button onClick={() => navigate('/security-guide/simulation')}>シミュレーションの値を見る →</button></header>
     <section className="sg-hero"><p className="sg-kicker">REAL WORLD SECURITY × TVC</p><h1>ゲームの駒を、現実の技術から読み解く</h1><p>カンパニーとクラッカー、それぞれの駒の役割、組み合わせの考え方、対戦の進み方を解説します。</p><div className="sg-caveat">このページは学習用の対応づけです。ゲームの駒・効果・勝利条件は現実の製品や攻撃をそのまま再現するものではありません。</div></section>
     <nav className="sg-toc"><a href="#how">対戦の流れ</a><a href="#cracker">クラッカー側</a><a href="#company">カンパニー側</a><a href="#synergy">シナジー</a><a href="#glossary">関連技術</a></nav>
     <section id="how" className="sg-section"><p className="sg-kicker">01 / GAME FLOW</p><h2>配置から攻撃まで</h2><div className="sg-flow">{[['1', '駒を配置', '自分の駒に隣接する場所など、駒ごとの配置条件に沿って置く。トロイの木馬は2マス先まで配置できる。'], ['2', 'フラッグを指定', '攻撃側は狙う場所、防御側は守る場所を盤面上で選ぶ。フラッグは攻撃先の指示を表すゲーム上の仕組み。'], ['3', '同時に解決', '双方の選択後、攻撃回数に応じてフラッグの位置が抽選される。命中した駒は破壊され、バリアは攻撃を1回受け止める。']] .map(([n, title, body]) => <article key={n}><b>{n}</b><h3>{title}</h3><p>{body}</p></article>)}</div><p className="sg-note">ゲームではクラッカー側がコアに3回命中すると勝利し、カンパニー側は15ターンまで守り切ることを目指します。バックアップが盤上にある間はコアへの攻撃が防がれます。現実の侵入対応はこのような交互ターンや場所指定で進むわけではありません。</p></section>
