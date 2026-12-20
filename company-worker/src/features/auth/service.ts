@@ -74,8 +74,8 @@ export async function handleAuth(request: Request, env: AuthEnv): Promise<Respon
     for (const account of demoAccounts) {
       const existing = await env.DB.prepare("SELECT id FROM company_portal_users WHERE room_id=? AND email=?").bind(roomId, account.email).first();
       if (existing) continue;
-      const salt = crypto.getRandomValues(new Uint8Array(16)), password_hash = await passwordHash(account.password, salt), timestamp = new Date().toISOString();
-      await env.DB.prepare("INSERT INTO company_portal_users (room_id,id,email,display_name,password_hash,role,status,created_at,updated_at) VALUES (?,?,?,?,?,?,'DEMO',?,?)").bind(roomId, crypto.randomUUID(), account.email, account.name, password_hash, account.role, timestamp, timestamp).run();
+      const timestamp = new Date().toISOString();
+      await env.DB.prepare("INSERT INTO company_portal_users (room_id,id,email,display_name,password_hash,role,status,created_at,updated_at) VALUES (?,?,?,?,?,?,'DEMO',?,?)").bind(roomId, crypto.randomUUID(), account.email, account.name, "demo-account", account.role, timestamp, timestamp).run();
     }
     const activeDemoUsers = await env.DB.prepare("SELECT email FROM company_portal_users WHERE room_id=? AND status='DEMO'").bind(roomId).all<{ email: string }>();
     const availableEmails = new Set(activeDemoUsers.results.map(({ email }) => email));
@@ -101,7 +101,8 @@ export async function handleAuth(request: Request, env: AuthEnv): Promise<Respon
     if (!validRoom(roomId) || !email || typeof body.password !== "string") return json({ error: "ルーム、メール、パスワードを確認してください" }, 400);
     const demoEnabled = env.COMPANY_DEMO_ACCOUNTS === "true";
     const user = await env.DB.prepare("SELECT * FROM company_portal_users WHERE room_id=? AND email=? AND (status='ACTIVE' OR (?=1 AND status='DEMO'))").bind(roomId, email, demoEnabled ? 1 : 0).first<CompanyUser & { password_hash: string }>();
-    if (!user || !await verifyPassword(body.password, user.password_hash)) return json({ error: "メールアドレスまたはパスワードが正しくありません" }, 401);
+    const validDemoPassword = user?.status === "DEMO" && demoEnabled && demoAccounts.some((account) => account.email === user.email && account.password === body.password);
+    if (!user || !(validDemoPassword || user.status !== "DEMO" && await verifyPassword(body.password, user.password_hash))) return json({ error: "メールアドレスまたはパスワードが正しくありません" }, 401);
     return issueSession(env.DB, roomId, user, 200);
   }
   if (route === "session" && request.method === "GET") {
