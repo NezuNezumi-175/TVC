@@ -3,6 +3,7 @@ import {
   sameCoord,
   type ClientMessage,
   type Coord,
+  type AttackEvent,
   type GameView,
   type PieceKind,
   type Side,
@@ -11,6 +12,32 @@ import {
 import { generateAllCoords, isOuterRing } from "./hexMath";
 import { sendGameAction } from "../../services/hexGameApi";
 import HexBoard from "./hexBoard";
+import "./attackCutIn.css";
+
+const CUTIN_SPRITES = import.meta.glob("../../assets/attack-cutin-sprites/*.webp", {
+  eager: true,
+  import: "default",
+  query: "?url",
+}) as Record<string, string>;
+
+const cutInSprite = (name: string) =>
+  CUTIN_SPRITES[`../../assets/attack-cutin-sprites/${name}.webp`];
+
+function barrierSpritePiece(kind: PieceKind | undefined): string {
+  if (kind === "FW" || kind === "DDoSScrubbing" || kind === "Backup" || kind === "Secure") return kind;
+  return "Secure";
+}
+
+function cutInFrames(event: AttackEvent, source: PieceKind): string[] {
+  if (event.outcome === "barrier" || event.outcome === "blocked") {
+    const barrier = barrierSpritePiece(event.barrier_piece ?? event.target_piece);
+    return [`${barrier}-barrier-hit`, `${barrier}-barrier-break`];
+  }
+  if (event.outcome === "miss" || event.outcome === "friendly") {
+    return ["miss-start", "miss-impact", "miss-clear"];
+  }
+  return [`${source}-flight`, `${source}-impact`];
+}
 
 const PIECE_OPTIONS: Record<Side, { kind: PieceKind; label: string }[]> = {
   Attacker: [
@@ -41,6 +68,20 @@ const PIECE_DETAILS: Record<PieceKind, { motif: string; description: string; eff
   Secure: { motif: "🔎", description: "通信内容を調べ、ネットワークの状況を確認します。", effect: "毎ターン、自動で周囲を探知します。探知数は駒の左上に表示されます。", color: "#06b6d4" },
   AntiVirus: { motif: "🛡️", description: "ウイルスなどの不正なプログラムを見つけて対処するソフトです。", effect: "1個につき防衛側の攻撃回数が1増えます。", color: "#10b981" },
   Backup: { motif: "💾", description: "データを別に保存して、障害や攻撃に備える仕組みです。", effect: "1個でも残っている間、核サーバーへの攻撃を防ぎます。", color: "#eab308" },
+};
+
+const CUTIN_PIECE_LABEL: Record<PieceKind, string> = {
+  Distributed: "分散駒",
+  Anonymous: "匿名駒",
+  Attack: "攻撃駒",
+  DDoS: "DDoS駒",
+  Trojan: "トロイの木馬",
+  Vpn: "VPN駒",
+  FW: "FW駒",
+  DDoSScrubbing: "DDoSスクラビング",
+  Secure: "通信解析駒",
+  AntiVirus: "アンチウイルス駒",
+  Backup: "バックアップ駒",
 };
 
 function PieceMotif({ kind }: { kind: PieceKind }) {
@@ -118,6 +159,31 @@ export default function HexGameScreen({
   const [error, setError] = useState("");
   const [turnToast, setTurnToast] = useState("");
   const previousTurn = useRef(game.turn);
+  const previousPhase = useRef(game.phase);
+  const attackPhaseStartedAt = useRef<number | null>(null);
+  const autoAdvancedTurn = useRef<string | null>(null);
+  const [cutInEvents, setCutInEvents] = useState<AttackEvent[]>([]);
+
+  useEffect(() => {
+    const enteredAttackPhase = previousPhase.current === "Flagging" && game.phase === "Attack";
+    previousPhase.current = game.phase;
+    if (game.phase !== "Attack") {
+      attackPhaseStartedAt.current = null;
+      autoAdvancedTurn.current = null;
+      return;
+    }
+    if (enteredAttackPhase || attackPhaseStartedAt.current === null) {
+      attackPhaseStartedAt.current = Date.now();
+    }
+    if (!enteredAttackPhase) return;
+
+    const resolvedEvents = game.attack_events.filter((event) => event.outcome);
+    if (resolvedEvents.length === 0) return;
+
+    setCutInEvents(resolvedEvents);
+    const timer = window.setTimeout(() => setCutInEvents([]), 1500);
+    return () => window.clearTimeout(timer);
+  }, [game.phase]);
 
   useEffect(() => {
     if (previousTurn.current !== game.turn) {
@@ -140,6 +206,26 @@ export default function HexGameScreen({
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (game.phase !== "Attack") return;
+    if (game.waiting_for_opponent || busy) return;
+
+    const turnKey = `${roomId}:${game.turn}`;
+    if (autoAdvancedTurn.current === turnKey) return;
+
+    const hasAttackResult = game.attack_events.some((event) => event.outcome);
+    const animationDuration = hasAttackResult ? 4000 : 0;
+    const deadline = (attackPhaseStartedAt.current ?? Date.now()) + animationDuration;
+    const delay = Math.max(0, deadline - Date.now());
+    const timer = window.setTimeout(() => {
+      if (autoAdvancedTurn.current === turnKey) return;
+      autoAdvancedTurn.current = turnKey;
+      void runAction({ type: "confirm" });
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [game.phase, game.turn, game.waiting_for_opponent, game.attack_events.length, busy, roomId]);
 
   const toggleMarker = (coord: Coord) => {
     setMarkers((prev) =>
@@ -247,6 +333,13 @@ export default function HexGameScreen({
     ...synergy,
     active: hasSynergyLine(game.board, synergy.pieces),
   }));
+  const allMissed = cutInEvents.length > 0 && cutInEvents.every((event) => event.outcome === "miss");
+  const allDestroyed = cutInEvents.length > 0 && cutInEvents.every((event) => event.outcome === "destroyed");
+  const allCoreHits = cutInEvents.length > 0 && cutInEvents.every((event) => event.outcome === "core-hit");
+  const allStopped = cutInEvents.length > 0 && cutInEvents.every((event) => ["barrier", "blocked"].includes(event.outcome ?? ""));
+  const allFriendly = cutInEvents.length > 0 && cutInEvents.every((event) => event.outcome === "friendly");
+  const cutInTitle = allMissed ? "攻撃ミス" : allStopped ? "防御成功" : allFriendly ? "攻撃阻止" : allDestroyed || allCoreHits ? "攻撃成功" : "攻撃結果";
+  const cutInSubtitle = allMissed ? "攻撃は空振り" : allStopped ? "バリアが攻撃を受け止めた" : allFriendly ? "味方の駒が攻撃を止めた" : allDestroyed ? "駒を破壊" : allCoreHits ? "コアサーバーに命中" : "攻撃を解決";
 
   return (
     <main
@@ -370,7 +463,7 @@ export default function HexGameScreen({
 
           {game.phase === "Scan" && <p style={{ color: "#cbd5e1", margin: 0 }}>1ターンに最大3回探知できます（残り {game.my_scans_remaining} 回）。</p>}
           {game.phase === "Flagging" && <p style={{ color: "#cbd5e1", margin: 0 }}>攻撃先にしたいタイルを右クリックしてフラッグを立てます。</p>}
-          {game.phase === "Attack" && <p style={{ color: "#fca5a5", margin: 0 }}>攻撃結果は盤面に反映済みです。核サーバーの色は残り耐久を示します。</p>}
+          {game.phase === "Attack" && <p style={{ color: "#fca5a5", margin: 0 }}>攻撃結果は4秒後に自動確認します。攻撃がなければすぐ次のターンへ進みます。ボタンで今すぐ進むこともできます。</p>}
           {game.phase === "AttackerStart" && mySide === "Attacker" && (
             <div style={{ display: "flex", gap: "10px", alignItems: "center", padding: "10px", borderRadius: "8px", background: "#0f172a", border: "1px solid #f97316" }}>
               <PieceMotif kind="Distributed" />
@@ -491,7 +584,7 @@ export default function HexGameScreen({
             >
               {game.phase === "Scan" ? "探知を終えて駒フェーズへ" :
                 game.phase === "Placement" ? "駒フェーズを終えてフラッグへ" :
-                  game.phase === "Flagging" ? "フラッグを確定して攻撃" : "攻撃結果を確認して次のターンへ"}
+                  game.phase === "Flagging" ? "フラッグを確定して攻撃" : "今すぐ次のターンへ"}
             </button>
           )}
 
@@ -521,6 +614,61 @@ export default function HexGameScreen({
           </div>;
         })}
       </section>
+      {cutInEvents.length > 0 && (
+        <div className="attack-cutin-backdrop" role="status" aria-live="assertive">
+          <div className="attack-cutin-panel">
+            <div className="attack-cutin-heading">
+              <span>{cutInTitle}</span>
+              <strong>{cutInSubtitle}</strong>
+            </div>
+            <div className="attack-cutin-events">
+              {cutInEvents.map((event, index) => {
+                const source = event.source_piece ?? (event.side === "Attacker" ? "Attack" : "AntiVirus");
+                const outcome = event.outcome ?? "miss";
+                const target = outcome === "destroyed"
+                  ? event.destroyed_piece
+                  : outcome === "barrier" || outcome === "blocked"
+                    ? event.barrier_piece ?? event.target_piece
+                    : outcome === "friendly"
+                      ? event.target_piece
+                      : undefined;
+                const outcomeLabel = {
+                  destroyed: "駒を破壊",
+                  barrier: "バリアで防御",
+                  miss: "攻撃ミス",
+                  "core-hit": "コアに命中",
+                  blocked: "バックアップ防御",
+                  friendly: "味方駒で阻止",
+                }[outcome];
+                const frames = cutInFrames(event, source);
+                return (
+                  <div className={`attack-cutin-event attack-cutin-${event.side.toLowerCase()} attack-cutin-result-${outcome}`} key={`${event.side}-${event.coord.q}-${event.coord.r}-${index}`}>
+                    <span className="attack-cutin-result-label">{outcomeLabel}</span>
+                    <div className={`attack-cutin-scene attack-cutin-scene-${outcome}`}>
+                      <div className="attack-cutin-art-board" aria-hidden="true">
+                        {frames.map((frame) => (
+                          <img
+                            key={frame}
+                            className={`attack-cutin-art-frame attack-cutin-frame-${frame.toLowerCase()}`}
+                            src={cutInSprite(frame)}
+                            alt=""
+                          />
+                        ))}
+                      </div>
+                      <div className="attack-cutin-scene-caption">
+                        <span style={{ color: PIECE_DETAILS[source].color }}>{CUTIN_PIECE_LABEL[source]}</span>
+                        <b aria-hidden="true">→</b>
+                        <strong>{target ? CUTIN_PIECE_LABEL[target] : outcome === "core-hit" ? "コアサーバー" : outcome === "miss" ? "空マス" : outcomeLabel}</strong>
+                        <small>HEX {event.coord.q},{event.coord.r}</small>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

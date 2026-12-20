@@ -53,6 +53,11 @@ export interface ScanRecord {
 export interface AttackEvent {
   side: Side;
   coord: Coord;
+  source_piece?: PieceKind;
+  outcome?: "destroyed" | "barrier" | "miss" | "core-hit" | "blocked" | "friendly";
+  target_piece?: PieceKind;
+  destroyed_piece?: PieceKind;
+  barrier_piece?: PieceKind;
 }
 
 export interface GameView {

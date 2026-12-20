@@ -47,7 +47,7 @@ export default function TutorialAttackerPlacementPage() {
                   >
                     <polygon points={hexPolygonPoints(point, HEX_RADIUS)} className={`tutorial-hex${outer ? ' is-outer' : ''}${isPlaced ? ' is-placed' : ''}`} />
                     {coord.q === 0 && coord.r === 0 && <text x={point.x} y={point.y + 4} className="tutorial-core-label">CORE</text>}
-                    {isPlaced && <g className="tutorial-piece"><circle cx={point.x} cy={point.y} r="13" /><text x={point.x} y={point.y + 4}>分</text></g>}
+                    {isPlaced && <g className="tutorial-piece"><circle cx={point.x} cy={point.y} r="13" /><text x={point.x} y={point.y + 4}>ワ</text></g>}
                   </g>
                 )
               })}

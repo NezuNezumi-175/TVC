@@ -1,0 +1,403 @@
+.attack-cutin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: hidden;
+  background: rgb(2 6 15 / 82%);
+  backdrop-filter: blur(5px);
+  animation: attack-cutin-backdrop-in 160ms ease-out both;
+}
+
+.attack-cutin-panel {
+  width: min(900px, 100%);
+  padding: clamp(20px, 4vw, 38px);
+  border: 1px solid #64748b;
+  border-radius: 18px;
+  background:
+    linear-gradient(115deg, rgb(30 41 59 / 96%), rgb(9 16 31 / 98%) 58%, rgb(30 41 59 / 96%)),
+    #0f172a;
+  box-shadow: 0 25px 100px rgb(0 0 0 / 65%);
+  animation: attack-cutin-panel-in 260ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.attack-cutin-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 24px;
+  color: #f8fafc;
+}
+
+.attack-cutin-heading span {
+  color: #fda4af;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+
+.attack-cutin-heading strong {
+  font-size: clamp(28px, 5vw, 50px);
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-shadow: 0 0 24px rgb(248 113 113 / 45%);
+}
+
+.attack-cutin-events {
+  display: grid;
+  gap: 12px;
+  max-height: min(55vh, 480px);
+  overflow: auto;
+}
+
+.attack-cutin-event {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(86px, 1fr) minmax(90px, 1.4fr) minmax(86px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 104px;
+  padding: 30px 18px 12px;
+  overflow: hidden;
+  border: 1px solid rgb(148 163 184 / 24%);
+  border-radius: 13px;
+  background: linear-gradient(90deg, rgb(15 23 42 / 80%), rgb(30 41 59 / 52%), rgb(15 23 42 / 80%));
+}
+
+.attack-cutin-result-label {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: 18px;
+  color: var(--cutin-color, #fb7185);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.attack-cutin-event::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--cutin-color, #fb7185);
+  content: "";
+  box-shadow: 0 0 22px var(--cutin-color, #fb7185);
+}
+
+.attack-cutin-attacker { --cutin-color: #fb5264; }
+.attack-cutin-defender { --cutin-color: #38bdf8; }
+.attack-cutin-result-barrier,
+.attack-cutin-result-blocked { --cutin-color: #38bdf8; }
+.attack-cutin-result-miss { --cutin-color: #fb7185; }
+.attack-cutin-result-core-hit { --cutin-color: #fbbf24; }
+.attack-cutin-result-friendly { --cutin-color: #94a3b8; }
+
+.attack-cutin-piece {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  color: var(--piece-color, #f8fafc);
+}
+
+.attack-cutin-piece > span {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 1px solid color-mix(in srgb, var(--piece-color) 70%, white);
+  border-radius: 12px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--piece-color) 55%, #0f172a), #0f172a 72%);
+  box-shadow: inset 0 1px 5px rgb(255 255 255 / 22%), 0 8px 18px color-mix(in srgb, var(--piece-color) 38%, transparent);
+  font-size: 30px;
+}
+
+.attack-cutin-piece small {
+  color: #e2e8f0;
+  font-size: 11px;
+  text-align: center;
+}
+
+.attack-cutin-beam {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--cutin-color);
+  filter: drop-shadow(0 0 8px var(--cutin-color));
+}
+
+.attack-cutin-beam i {
+  display: block;
+  width: 100%;
+  height: 3px;
+  transform-origin: left;
+  background: linear-gradient(90deg, transparent, var(--cutin-color), white);
+  animation: attack-cutin-beam-fire 520ms cubic-bezier(.15, .7, .2, 1) both;
+}
+
+.attack-cutin-beam b {
+  margin-left: -3px;
+  font-size: 20px;
+  animation: attack-cutin-impact 520ms ease-out both;
+}
+
+.attack-cutin-target > span {
+  animation: attack-cutin-shatter 900ms 220ms ease-out both;
+}
+
+.attack-cutin-target.is-empty > span {
+  border-radius: 0;
+  background: rgb(148 163 184 / 12%);
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
+  box-shadow: none;
+  animation: attack-cutin-empty-hit 900ms 220ms ease-out both;
+}
+
+.attack-cutin-result-barrier .attack-cutin-target > span,
+.attack-cutin-result-blocked .attack-cutin-target > span {
+  outline: 3px solid rgb(125 211 252 / 65%);
+  outline-offset: 5px;
+  animation: attack-cutin-barrier-hit 900ms 220ms ease-out both;
+}
+
+.attack-cutin-coordinate {
+  color: #94a3b8;
+  font: 11px ui-monospace, monospace;
+}
+
+@keyframes attack-cutin-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes attack-cutin-panel-in {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes attack-cutin-beam-fire {
+  from { transform: scaleX(0); opacity: .3; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes attack-cutin-impact {
+  0%, 45% { opacity: 0; transform: scale(.3); }
+  70% { opacity: 1; transform: scale(1.5); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes attack-cutin-shatter {
+  0%, 30% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  48% { opacity: 1; transform: scale(1.18); filter: brightness(2.5); }
+  100% { opacity: .4; transform: scale(.72) rotate(9deg); filter: brightness(.65); }
+}
+
+@keyframes attack-cutin-empty-hit {
+  0%, 24% { opacity: .3; transform: scale(.7); filter: brightness(1); }
+  42% { opacity: 1; transform: scale(1.15); filter: brightness(3); }
+  100% { opacity: .3; transform: scale(.78); filter: brightness(.7); }
+}
+
+@keyframes attack-cutin-barrier-hit {
+  0%, 24% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  45% { opacity: 1; transform: scale(1.18); filter: brightness(2.5); }
+  100% { opacity: .72; transform: scale(.9); filter: brightness(.8); }
+}
+
+@media (max-width: 560px) {
+  .attack-cutin-event {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px;
+  }
+  .attack-cutin-beam { grid-column: 1 / -1; grid-row: 2; }
+  .attack-cutin-coordinate { position: absolute; top: 8px; right: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attack-cutin-backdrop,
+  .attack-cutin-panel,
+  .attack-cutin-beam i,
+  .attack-cutin-beam b,
+  .attack-cutin-target > span { animation-duration: 1ms !important; }
+}
+
+/* Isometric storyboard panels made from the supplied piece and board artwork. */
+.attack-cutin-event {
+  display: block;
+  min-height: 0;
+  padding: 32px 14px 14px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+
+.attack-cutin-event::before { display: none; }
+
+.attack-cutin-scene {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.attack-cutin-art-board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4.2 / 1;
+  overflow: hidden;
+  border: 1px solid rgb(125 211 252 / 45%);
+  border-radius: 14px;
+  background-color: #091426;
+  background-image:
+    linear-gradient(30deg, transparent 48%, rgb(71 85 105 / 20%) 49%, rgb(71 85 105 / 20%) 51%, transparent 52%),
+    linear-gradient(150deg, transparent 48%, rgb(71 85 105 / 20%) 49%, rgb(71 85 105 / 20%) 51%, transparent 52%);
+  background-size: 44px 52px;
+  box-shadow: 0 18px 45px rgb(0 0 0 / 48%), inset 0 0 28px rgb(2 6 23 / 60%);
+  transform: perspective(900px) rotateX(13deg) rotateZ(-.7deg) scale(.97);
+  transform-origin: center 70%;
+  animation: attack-cutin-board-enter 300ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.attack-cutin-art-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.attack-cutin-scene-destroyed .attack-cutin-art-frame:nth-child(1),
+.attack-cutin-scene-core-hit .attack-cutin-art-frame:nth-child(1) {
+  opacity: 1;
+  animation: attack-cutin-flight-to-impact 1500ms ease-in-out both;
+}
+
+.attack-cutin-scene-destroyed .attack-cutin-art-frame:nth-child(2),
+.attack-cutin-scene-core-hit .attack-cutin-art-frame:nth-child(2) {
+  opacity: 0;
+  animation: attack-cutin-impact-reveal 1500ms ease-in-out both;
+}
+
+.attack-cutin-scene-barrier .attack-cutin-art-board,
+.attack-cutin-scene-blocked .attack-cutin-art-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  aspect-ratio: 3.05 / 1;
+}
+
+.attack-cutin-scene-barrier .attack-cutin-art-frame,
+.attack-cutin-scene-blocked .attack-cutin-art-frame {
+  position: static;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.attack-cutin-scene-barrier .attack-cutin-art-frame:nth-child(1),
+.attack-cutin-scene-blocked .attack-cutin-art-frame:nth-child(1) {
+  animation: attack-cutin-barrier-step 1500ms ease-in-out both;
+}
+
+.attack-cutin-scene-barrier .attack-cutin-art-frame:nth-child(2),
+.attack-cutin-scene-blocked .attack-cutin-art-frame:nth-child(2) {
+  animation: attack-cutin-barrier-break-step 1500ms ease-in-out both;
+}
+
+.attack-cutin-scene-miss .attack-cutin-art-board,
+.attack-cutin-scene-friendly .attack-cutin-art-board {
+  display: grid;
+  grid-template-columns: .84fr 1.02fr .84fr;
+  aspect-ratio: 2.8 / 1;
+}
+
+.attack-cutin-scene-miss .attack-cutin-art-frame,
+.attack-cutin-scene-friendly .attack-cutin-art-frame {
+  position: static;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.attack-cutin-scene-miss .attack-cutin-art-frame:nth-child(1),
+.attack-cutin-scene-friendly .attack-cutin-art-frame:nth-child(1) {
+  animation: attack-cutin-miss-step 1500ms ease-in-out both;
+}
+
+.attack-cutin-scene-miss .attack-cutin-art-frame:nth-child(2),
+.attack-cutin-scene-friendly .attack-cutin-art-frame:nth-child(2) {
+  animation: attack-cutin-miss-step 1500ms 260ms ease-in-out both;
+}
+
+.attack-cutin-scene-miss .attack-cutin-art-frame:nth-child(3),
+.attack-cutin-scene-friendly .attack-cutin-art-frame:nth-child(3) {
+  animation: attack-cutin-miss-step 1500ms 520ms ease-in-out both;
+}
+
+.attack-cutin-scene-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 10px;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.attack-cutin-scene-caption strong { color: #f8fafc; }
+.attack-cutin-scene-caption small { margin-left: auto; color: #64748b; font: 10px ui-monospace, monospace; }
+
+@keyframes attack-cutin-board-enter {
+  from { opacity: 0; transform: perspective(900px) rotateX(24deg) rotateZ(-1.5deg) translateY(12px) scale(.92); }
+  to { opacity: 1; transform: perspective(900px) rotateX(13deg) rotateZ(-.7deg) translateY(0) scale(.97); }
+}
+
+@keyframes attack-cutin-flight-to-impact {
+  0%, 34% { opacity: 1; filter: brightness(1); }
+  45% { opacity: .3; filter: brightness(2.4); }
+  56%, 100% { opacity: 0; filter: brightness(1); }
+}
+
+@keyframes attack-cutin-impact-reveal {
+  0%, 40% { opacity: 0; transform: scale(.98); }
+  54% { opacity: 1; transform: scale(1.015); filter: brightness(1.8); }
+  68%, 100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes attack-cutin-barrier-step {
+  0%, 15% { filter: brightness(.68); }
+  30%, 47% { filter: brightness(1.35); }
+  60%, 100% { filter: brightness(.72); }
+}
+
+@keyframes attack-cutin-barrier-break-step {
+  0%, 29% { filter: brightness(.46); transform: scale(.98); }
+  43% { filter: brightness(2); transform: scale(1.025); }
+  58%, 100% { filter: brightness(1); transform: scale(1); }
+}
+
+@keyframes attack-cutin-miss-step {
+  0%, 12% { filter: brightness(.58); }
+  24%, 42% { filter: brightness(1.55); }
+  54%, 100% { filter: brightness(.78); }
+}
+
+@media (max-width: 560px) {
+  .attack-cutin-event { padding: 32px 2px 10px; }
+  .attack-cutin-art-board { aspect-ratio: 3 / 1; }
+  .attack-cutin-scene-barrier .attack-cutin-art-board,
+  .attack-cutin-scene-blocked .attack-cutin-art-board { aspect-ratio: 2 / 1; }
+  .attack-cutin-scene-miss .attack-cutin-art-board,
+  .attack-cutin-scene-friendly .attack-cutin-art-board { aspect-ratio: 1.8 / 1; }
+  .attack-cutin-scene-caption { flex-wrap: wrap; gap: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attack-cutin-art-board,
+  .attack-cutin-art-frame { animation-duration: 1ms !important; }
+}

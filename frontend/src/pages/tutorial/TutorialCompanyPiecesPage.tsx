@@ -24,40 +24,40 @@ const STEPS: CompanyStep[] = [
     kind: 'Vpn', name: 'EDR（VPN駒）', turn: 1,
     description: 'カンパニー側の足場を広げる基本の防衛駒です。自分の駒に隣接するマスへ置きます。',
     effect: '単体ではバリアや攻撃回数を増やしません。自分の駒として、次の駒を置ける場所を広げます。',
-    short: 'VPN', color: '#0ea5e9',
+    short: 'E', color: '#0ea5e9',
   },
   {
     kind: 'DDoSScrubbing', name: 'DDoSスクラビング', turn: 1,
     description: 'クラッカー側のランサムウェアやDDoSを除去する防衛駒です。自分の駒に隣接して配置します。',
     effect: '両陣営が行動を確定した後、隣接するランサムウェアとDDoSを取り除きます。取り除かれたマスは不動タイルにならず、通常どおり再配置できます。',
     synergy: '隣接するFWが2個以上になると連携が成立します。この駒と隣接するFWの周囲にいるカンパニー側の駒へ、バリア強度2を付与します。',
-    short: 'DS', color: '#14b8a6',
+    short: '除', color: '#14b8a6',
   },
   {
     kind: 'FW', name: 'FW（連携用1個目）', turn: 1,
     description: '隣接する自分の駒を攻撃から守るファイアウォールです。この練習ではスクラビング駒の隣に置き、連携を準備します。',
     effect: '両陣営の行動確定後、隣接するカンパニー側の駒が受ける攻撃を1回防ぐバリアを付与します。空きマスにはバリアを付与しません。',
     synergy: 'スクラビング駒の隣にFWをもう1個置くと、DDoSスクラビングとの連携が成立します。',
-    short: 'FW', color: '#64748b', scrubberNeighborOnly: true,
+    short: 'F', color: '#64748b', scrubberNeighborOnly: true,
   },
   {
     kind: 'FW', name: 'FW（連携用2個目）', turn: 2,
     description: '2個目のFWを配置し、DDoSスクラビングとの連携を試します。黄色く光る候補から、スクラビング駒に隣接するマスを選びます。',
     effect: 'FW同士の保護は重なります。スクラビング駒と隣接するFWが合計2個以上なら、連携によってそれらの周囲のカンパニー側の駒へバリア強度2が付与されます。',
     synergy: 'DDoSスクラビング＋隣接するFW2個以上。両陣営の確定後に連携効果が反映されます。',
-    short: 'FW', color: '#64748b', scrubberNeighborOnly: true,
+    short: 'F', color: '#64748b', scrubberNeighborOnly: true,
   },
   {
     kind: 'Secure', name: '通信解析（Secure）', turn: 2,
     description: '配置した位置を中心に、定期的な探知を行う駒です。自分の駒に隣接して配置します。',
     effect: '3ターンごとに周囲6マスの駒数を自動で探知し、結果はカンパニー側の探知履歴に記録されます。',
-    short: '探', color: '#06b6d4',
+    short: '通', color: '#06b6d4',
   },
   {
     kind: 'AntiVirus', name: '逆探知（アンチウイルス）', turn: 2,
     description: '防衛網から反撃する駒です。自分の駒に隣接するマスへ配置します。',
     effect: '1個につき攻撃回数が1回増えます。攻撃先はフラッグで指定します。1ターンに置けるのは1個までです。',
-    short: '防', color: '#10b981',
+    short: '逆', color: '#10b981',
   },
 ]
 
@@ -150,7 +150,7 @@ export default function TutorialCompanyPiecesPage() {
                     }}>
                       <polygon points={hexPolygonPoints(point, HEX_RADIUS)} className={tileClass} />
                       {core && <text x={point.x} y={point.y + 4} className="tutorial-core-label">CORE</text>}
-                      {backup && <g className="tutorial-piece tutorial-piece-backup"><circle cx={point.x} cy={point.y} r="13" /><text x={point.x} y={point.y + 4}>BK</text></g>}
+                      {backup && <g className="tutorial-piece tutorial-piece-backup"><circle cx={point.x} cy={point.y} r="13" /><text x={point.x} y={point.y + 4}>B</text></g>}
                       {info && <g className="tutorial-piece" style={{ color: info.color }}><circle cx={point.x} cy={point.y} r="13" fill={info.color} /><text x={point.x} y={point.y + 4}>{info.short}</text></g>}
                     </g>
                   )

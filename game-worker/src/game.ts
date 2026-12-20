@@ -15,7 +15,15 @@ type Tile = {
 type Board = { tiles: Tile[] };
 type ScanResult = { center: Coord; count: number };
 type ScanRecord = { turn: number; result: ScanResult };
-type AttackEvent = { side: Side; coord: Coord };
+type AttackEvent = {
+  side: Side;
+  coord: Coord;
+  source_piece?: PieceKind;
+  outcome?: "destroyed" | "barrier" | "miss" | "core-hit" | "blocked" | "friendly";
+  target_piece?: PieceKind;
+  destroyed_piece?: PieceKind;
+  barrier_piece?: PieceKind;
+};
 export type Game = {
   version: number;
   placed_kinds_this_turn: Partial<Record<PieceKind, number>>;
@@ -170,6 +178,29 @@ const attackCount = (g: Game, side: Side, board: Board = g.board) => {
     0,
   );
   return baseCount + trojanBonuses + synergyBonuses;
+};
+
+const attackSources = (g: Game, side: Side, board: Board = g.board): PieceKind[] => {
+  const sources = board.tiles.flatMap((tile) =>
+    tile.piece && sideOf(tile.piece) === side
+      ? Array.from({ length: PIECES[tile.piece].attackWeight }, () => tile.piece!)
+      : [],
+  );
+  if (side !== "Attacker") return sources;
+
+  for (const tile of board.tiles) {
+    if (tile.piece !== "Trojan") continue;
+    const adjacentAttacks = neighbors(tile.coord).filter(
+      (coord) => tileOfBoard(board, coord)?.piece === "Attack",
+    ).length;
+    if (adjacentAttacks >= 4) sources.push("Trojan", "Trojan", "Trojan", "Trojan");
+  }
+  for (const synergy of ATTACKER_SYNERGIES) {
+    if (hasLinePattern(board, synergy.pieces)) {
+      sources.push(...Array.from({ length: synergy.bonus }, () => synergy.pieces[synergy.pieces.length - 1]));
+    }
+  }
+  return sources;
 };
 const ensure: (ok: unknown, message: string) => asserts ok = (ok, message) => {
   if (!ok) throw new Error(message);
@@ -387,34 +418,72 @@ function endTurn(g: Game) {
     Defender: attackCount(g, "Defender"),
   };
   const hits: { side: Side; c: Coord }[] = [];
-  for (const side of ["Attacker", "Defender"] as Side[])
+  const attackEvents: AttackEvent[] = [];
+  for (const side of ["Attacker", "Defender"] as Side[]) {
+    const sources = attackSources(g, side);
     for (let i = 0; i < attackCounts[side]; i++) {
       const flags = g.flags[side.toLowerCase() as "attacker" | "defender"];
-      if (flags.length)
-        hits.push({ side, c: flags[randomIndex(flags.length)] });
+      if (flags.length) {
+        const coord = flags[randomIndex(flags.length)];
+        hits.push({ side, c: coord });
+        attackEvents.push({
+          side,
+          coord,
+          source_piece: sources[i],
+          target_piece: tileOf(g, coord)?.piece ?? undefined,
+        });
+      }
     }
-  g.attack_events = hits.map((hit) => ({ side: hit.side, coord: hit.c }));
+  }
   const coreOpen = !g.board.tiles.some((t) => t.piece === "Backup"),
     destroy = new Set<string>();
-  for (const h of hits) {
+  for (let index = 0; index < hits.length; index++) {
+    const h = hits[index];
+    const event = attackEvents[index];
     const t = tileOf(g, h.c);
-    if (!t) continue;
+    if (!t) {
+      event.outcome = "miss";
+      continue;
+    }
     if (t.is_core) {
-      if (h.side !== "Attacker") continue;
-      if (t.barrier > 0) {
-        t.barrier--;
+      if (h.side !== "Attacker") {
+        event.outcome = "miss";
         continue;
       }
-      if (coreOpen) g.core_hits++;
+      if (t.barrier > 0) {
+        t.barrier--;
+        event.outcome = "barrier";
+        event.barrier_piece = "Backup";
+        continue;
+      }
+      if (coreOpen) {
+        g.core_hits++;
+        event.outcome = "core-hit";
+      } else {
+        event.outcome = "blocked";
+        event.barrier_piece = "Backup";
+      }
       continue;
     }
-    if (t.piece && sideOf(t.piece) === h.side) continue;
+    if (t.piece && sideOf(t.piece) === h.side) {
+      event.outcome = "friendly";
+      continue;
+    }
     if (t.barrier > 0) {
       t.barrier--;
+      event.outcome = "barrier";
+      event.barrier_piece = t.piece ?? undefined;
       continue;
     }
-    if (t.piece && sideOf(t.piece) !== h.side) destroy.add(key(h.c));
+    if (t.piece && sideOf(t.piece) !== h.side && !destroy.has(key(h.c))) {
+      destroy.add(key(h.c));
+      event.outcome = "destroyed";
+      attackEvents[index].destroyed_piece = t.piece;
+    } else {
+      event.outcome = "miss";
+    }
   }
+  g.attack_events = attackEvents;
   for (const k of destroy) {
     const t = g.board.tiles.find((t) => key(t.coord) === k)!;
     if (t.piece) {

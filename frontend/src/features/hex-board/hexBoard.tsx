@@ -18,18 +18,18 @@ import {
 
 const HEX_RADIUS = 30;
 
-const PIECE_LABEL: Record<PieceKind, { short: string; fill: string }> = {
-  Distributed: { short: "分", fill: "#f97316" },
-  Anonymous: { short: "匿", fill: "#a855f7" },
-  Attack: { short: "攻", fill: "#ef4444" },
-  DDoS: { short: "D", fill: "#dc2626" },
-  Trojan: { short: "T", fill: "#b91c1c" },
-  Vpn: { short: "VPN", fill: "#0ea5e9" },
-  FW: { short: "FW", fill: "#64748b" },
-  DDoSScrubbing: { short: "DS", fill: "#14b8a6" },
-  Secure: { short: "探", fill: "#06b6d4" },
-  AntiVirus: { short: "防", fill: "#10b981" },
-  Backup: { short: "BK", fill: "#eab308" },
+const PIECE_LABEL: Record<PieceKind, { short: string; name: string; fill: string }> = {
+  Distributed: { short: "ワ", name: "ワーム", fill: "#f97316" },
+  Anonymous: { short: "ス", name: "スパイウェア", fill: "#a855f7" },
+  Attack: { short: "ラ", name: "ランサムウェア", fill: "#ef4444" },
+  DDoS: { short: "D", name: "DDoS", fill: "#dc2626" },
+  Trojan: { short: "ト", name: "トロイの木馬", fill: "#b91c1c" },
+  Vpn: { short: "E", name: "EDR", fill: "#0ea5e9" },
+  FW: { short: "F", name: "FW", fill: "#64748b" },
+  DDoSScrubbing: { short: "除", name: "DDoSスクラビング", fill: "#14b8a6" },
+  Secure: { short: "通", name: "通信解析", fill: "#06b6d4" },
+  AntiVirus: { short: "逆", name: "逆探知", fill: "#10b981" },
+  Backup: { short: "B", name: "バックアップ", fill: "#eab308" },
 };
 
 export interface HexBoardProps {
@@ -203,6 +203,7 @@ export default function HexBoard({
               {/* 自分の駒表示 */}
               {pieceInfo && (
                 <g transform={`translate(${center.x}, ${center.y})`}>
+                  <title>{pieceInfo.name}</title>
                   <circle
                     r={13}
                     fill={pieceInfo.fill}
@@ -389,6 +390,27 @@ export default function HexBoard({
           );
         })}
       </svg>
+      <div
+        aria-label="盤面の駒の略号一覧"
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: "5px 8px",
+          marginTop: "8px",
+          padding: "8px",
+          border: "1px solid #334155",
+          borderRadius: "8px",
+          background: "#0f172a",
+        }}
+      >
+        {(Object.entries(PIECE_LABEL) as [PieceKind, (typeof PIECE_LABEL)[PieceKind]][]).map(([kind, piece]) => (
+          <span key={kind} title={`${piece.short}：${piece.name}`} style={{ display: "inline-flex", alignItems: "center", gap: "4px", color: "#cbd5e1", fontSize: "10px", whiteSpace: "nowrap" }}>
+            <b style={{ display: "inline-grid", placeItems: "center", width: "17px", height: "17px", borderRadius: "50%", background: piece.fill, color: "#fff", fontSize: "10px" }}>{piece.short}</b>
+            {piece.name}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
